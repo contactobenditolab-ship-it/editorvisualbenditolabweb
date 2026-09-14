@@ -1,0 +1,6 @@
+{
+  "name": "Bendito Lab Visual Engine",
+  "description": "Estudio y motor de diseño visual para maquetación, inspección de estilos, gestión de pantallas y pre-flight.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
