@@ -44,7 +44,7 @@ export const ProductsScreen: React.FC = () => {
             {items ? `${items.length} artículos visibles en la web.` : 'Cargando…'} Se editan en Bendito OS.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
           <select
             value={cat}
             onChange={(e) => setCat(e.target.value)}
@@ -61,7 +61,7 @@ export const ProductsScreen: React.FC = () => {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Buscar artículo o marca…"
-            className="bg-[#090e1a] border border-[#222C40] rounded px-3 py-1.5 text-[12px] text-[#dee2f3] focus:outline-none focus:border-[#3694ef] w-56"
+            className="bg-[#090e1a] border border-[#222C40] rounded px-3 py-1.5 text-[12px] text-[#dee2f3] focus:outline-none focus:border-[#3694ef] flex-1 min-w-0 sm:flex-none sm:w-56"
           />
         </div>
       </div>

@@ -6,6 +6,8 @@ interface SidebarProps {
   activeScreen: ActiveScreen;
   onSelectScreen: (screen: ActiveScreen) => void;
   onLogout: () => void;
+  open: boolean; // solo cuenta en pantallas pequeñas; en escritorio siempre visible
+  onClose: () => void;
 }
 
 const TOOLS: { kind: 'carrusel' | 'banners' | 'ajustes'; icon: string; label: string }[] = [
@@ -14,7 +16,11 @@ const TOOLS: { kind: 'carrusel' | 'banners' | 'ajustes'; icon: string; label: st
   { kind: 'ajustes', icon: 'settings', label: 'Ajustes' },
 ];
 
-export const Sidebar: React.FC<SidebarProps> = ({ activeScreen, onSelectScreen, onLogout }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ activeScreen, onSelectScreen: select, onLogout, open, onClose }) => {
+  const onSelectScreen = (s: ActiveScreen) => {
+    select(s);
+    onClose();
+  };
   const isPage = (archivo: string) => activeScreen.kind === 'page' && activeScreen.archivo === archivo;
   const itemCls = (active: boolean) =>
     `w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded text-[13px] transition-colors text-left ${
@@ -25,7 +31,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeScreen, onSelectScreen, 
 
   let grupo: string | undefined;
   return (
-    <aside className="fixed left-0 top-0 h-full w-64 bg-[#161b28] z-50 flex flex-col border-r border-[#222C40]">
+    <>
+    {open && <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={onClose} />}
+    <aside
+      className={`fixed left-0 top-0 h-full w-64 max-w-[85vw] bg-[#161b28] z-50 flex flex-col border-r border-[#222C40] transition-transform lg:translate-x-0 ${
+        open ? 'translate-x-0' : '-translate-x-full'
+      }`}
+    >
       <div className="h-14 px-4 flex items-center gap-2.5 bg-[#090e1a] border-b border-[#222C40] shrink-0">
         <img alt="Bendito Lab" className="h-7 w-auto object-contain" src="/logo-bendito-blanco.png" />
         <div className="flex flex-col">
@@ -97,5 +109,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeScreen, onSelectScreen, 
         </button>
       </div>
     </aside>
+    </>
   );
 };

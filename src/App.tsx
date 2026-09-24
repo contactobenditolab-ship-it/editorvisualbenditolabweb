@@ -66,7 +66,13 @@ export default function App() {
   const [authed, setAuthed] = useState(() => !!api.getToken());
   const [loginNotice, setLoginNotice] = useState('');
   const [screen, setScreen] = useState<ActiveScreen>(initialScreen);
-  const [viewport, setViewport] = useState<ViewportMode>('desktop');
+  // En el móvil se empieza viendo la página en tamaño móvil: la de escritorio
+  // escalada a 390px de ancho sería ilegible.
+  const [viewport, setViewport] = useState<ViewportMode>(() => (window.innerWidth < 768 ? 'mobile' : 'desktop'));
+  const [menuOpen, setMenuOpen] = useState(false);
+  // Pantallas pequeñas: una sola columna a la vez (página, capas o inspector).
+  const [pane, setPane] = useState<'pagina' | 'capas' | 'editar'>('pagina');
+  const isNarrow = () => window.matchMedia('(max-width: 1023px)').matches;
   const [content, setContent] = useState<api.SiteContent>(EMPTY_CONTENT);
   const [scan, setScan] = useState<PageScan | null>(null);
   const [rootVars, setRootVars] = useState<{ name: string; value: string; original: string }[]>([]);
@@ -270,6 +276,7 @@ export default function App() {
     const el = scan?.elements[f.elIndex];
     if (!el) return;
     setSelectedEl(el);
+    if (isNarrow()) setPane('editar');
     el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
 
@@ -298,7 +305,7 @@ export default function App() {
     <div className="min-h-screen bg-[#0e131f] text-[#dee2f3] font-body">
       <BrandColorsDatalist />
       <UpdateBanner />
-      <Sidebar activeScreen={screen} onSelectScreen={openScreen} onLogout={logout} />
+      <Sidebar activeScreen={screen} onSelectScreen={openScreen} onLogout={logout} open={menuOpen} onClose={() => setMenuOpen(false)} />
       <TopHeader
         title={title}
         color={page?.color}
@@ -317,11 +324,13 @@ export default function App() {
             : undefined
         }
         onOpenSpotlight={() => setSpotlight(true)}
+        onOpenMenu={() => setMenuOpen(true)}
       />
 
-      <div className="pl-64 pt-14">
+      <div className="lg:pl-64 pt-14">
         {page ? (
-          <main className="h-[calc(100vh-56px)] p-3 grid grid-cols-[260px_minmax(0,1fr)_300px] gap-3">
+          <main className="h-[calc(100dvh-112px)] lg:h-[calc(100vh-56px)] p-2 lg:p-3 lg:grid lg:grid-cols-[260px_minmax(0,1fr)_300px] gap-3">
+            <div className={`${pane === 'capas' ? 'block' : 'hidden'} lg:block h-full min-h-0`}>
             <LeftPanel
               fields={scan?.fields || []}
               rootVars={rootVars}
@@ -334,6 +343,9 @@ export default function App() {
                 actions.saveColor(name, v);
               }}
             />
+            </div>
+            {/* El lienzo se oculta con CSS, no se desmonta: así el iframe no se recarga al cambiar de pestaña. */}
+            <div className={`${pane === 'pagina' ? 'block' : 'hidden'} lg:block h-full min-h-0`}>
             <CanvasStage
               page={page}
               viewportMode={viewport}
@@ -341,12 +353,18 @@ export default function App() {
               selectedEl={selectedEl}
               editableElements={scan?.elements || []}
               onReady={onReady}
-              onSelect={setSelectedEl}
+              onSelect={(el) => {
+                setSelectedEl(el);
+                if (el && isNarrow()) setPane('editar');
+              }}
             />
+            </div>
+            <div className={`${pane === 'editar' ? 'block' : 'hidden'} lg:block h-full min-h-0`}>
             <RightInspector selectedEl={selectedEl} fields={selectedFields} content={content} actions={actions} />
+            </div>
           </main>
         ) : (
-          <main className="p-6">
+          <main className="p-3 lg:p-6">
             {screen.kind === 'biblioteca' && (
               <MediaLibraryScreen
                 content={content}
@@ -367,6 +385,30 @@ export default function App() {
           </main>
         )}
       </div>
+
+      {page && (
+        <nav className="lg:hidden fixed bottom-0 inset-x-0 h-14 z-30 bg-[#161b28] border-t border-[#222C40] grid grid-cols-3">
+          {(
+            [
+              ['pagina', 'web', 'Página'],
+              ['capas', 'layers', 'Capas'],
+              ['editar', 'tune', 'Editar'],
+            ] as const
+          ).map(([id, icon, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setPane(id)}
+              className={`flex flex-col items-center justify-center gap-0.5 overflow-hidden text-[11px] font-semibold ${
+                pane === id ? 'text-[#ffb4a2]' : 'text-[#9EABC0]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[20px] leading-none h-5 overflow-hidden">{icon}</span>
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
 
       <SpotlightModal
         isOpen={spotlight}

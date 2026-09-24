@@ -36,3 +36,14 @@
   background: #3694ef;
 }
 
+
+/* Si la fuente de iconos aún no ha cargado (móvil con mala conexión), el
+   nombre del icono ("refresh", "drag_indicator"…) se vería como texto y
+   empujaría los botones. Así cada icono ocupa siempre un cuadrado de 1em. */
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  overflow: hidden;
+  white-space: nowrap;
+  flex-shrink: 0;
+}

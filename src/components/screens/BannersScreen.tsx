@@ -73,7 +73,7 @@ export const BannersScreen: React.FC<{ run: (t: string, p: Promise<unknown>) => 
           Crea un banner con foto, texto y botón, y copia su código para pegarlo en la página que quieras.
         </p>
       </div>
-      <div className="grid grid-cols-[240px_minmax(0,1fr)] gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-4">
         <div className="space-y-1">
           {banners.map((x) => (
             <button
@@ -105,7 +105,7 @@ export const BannersScreen: React.FC<{ run: (t: string, p: Promise<unknown>) => 
 
         {b ? (
           <div className="space-y-3">
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <Field label="Nombre">
                 <input className={input} value={b.nombre} onChange={(e) => set({ nombre: e.target.value })} />
               </Field>
