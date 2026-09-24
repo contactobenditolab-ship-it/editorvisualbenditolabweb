@@ -87,7 +87,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeScreen, onSelectScreen, 
           className={itemCls(activeScreen.kind === 'productos')}
         >
           <span className="material-symbols-outlined text-[16px]">inventory_2</span>
-          <span>Catálogo</span>
+          <span>Artículos del catálogo</span>
         </button>
       </nav>
 

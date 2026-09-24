@@ -39,7 +39,7 @@ export const ProductsScreen: React.FC = () => {
     <div className="space-y-4">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <h2 className="font-headline text-[20px] font-bold text-[#dee2f3]">Catálogo publicado</h2>
+          <h2 className="font-headline text-[20px] font-bold text-[#dee2f3]">Artículos del catálogo</h2>
           <p className="text-[12px] text-[#9EABC0] mt-1">
             {items ? `${items.length} artículos visibles en la web.` : 'Cargando…'} Se editan en Bendito OS.
           </p>
