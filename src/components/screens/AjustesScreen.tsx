@@ -5,7 +5,7 @@ const ROWS: [string, string][] = [
   ['Código de la web (GitHub)', 'contactobenditolab-ship-it/bendito-lab-canva'],
   ['Código de este editor (GitHub)', 'contactobenditolab-ship-it/editorvisualbenditolabweb'],
   ['Hosting y dominio (Vercel)', 'Proyecto bendito-lab-canva — benditolab.com / benditolab.es'],
-  ['Editor (Vercel)', 'Proyecto editorvisualbenditolabweb — solo con sesión de Vercel del equipo'],
+  ['Editor (Vercel)', 'editorvisualbenditolabweb.vercel.app — solo con sesión de Vercel del equipo'],
   ['Textos, colores y enlaces editados', 'Supabase Storage, bucket sitio-contenido (site-content.json)'],
   ['Fotos subidas y encuadres', 'Supabase, tabla sitio_imagenes y bucket sitio-imagenes'],
   ['Carrusel de portada', 'HTML de portada.html, publicado con commit en GitHub'],

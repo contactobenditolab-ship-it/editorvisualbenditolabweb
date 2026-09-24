@@ -22,6 +22,8 @@ import {
   applyColorToDoc,
   applyTextToDoc,
   applyView,
+  markHiddenSection,
+  sectionKey,
   hasClippingAncestor,
   rootVarValue,
   scanPage,
@@ -152,6 +154,12 @@ export default function App() {
         setContent((c) => ({ ...c, colors: { ...c.colors, [id]: value } }));
         run(`Color ${id} → ${value}`, api.saveColor(id, value));
       },
+      saveSection: (id, hidden, el) => {
+        markHiddenSection(el, hidden);
+        const key = sectionKey(id);
+        setContent((c) => ({ ...c, links: { ...c.links, [key]: { ...c.links[key], hidden } } }));
+        run(`${hidden ? 'Ocultada' : 'Mostrada'} la sección ${id}`, api.saveLink(key, { hidden }));
+      },
       saveLink: (id, patch) => {
         setContent((c) => ({ ...c, links: { ...c.links, [id]: { ...c.links[id], ...patch } } }));
         run(`Enlace ${id}`, api.saveLink(id, patch));
@@ -213,6 +221,9 @@ export default function App() {
       if (c.texts[id] !== undefined) el.innerHTML = c.texts[id];
     });
     Object.entries(c.colors).forEach(([id, v]) => applyColorToDoc(doc, id, v));
+    doc.querySelectorAll<HTMLElement>('[data-section]').forEach((el) => {
+      if (c.links[sectionKey(el.getAttribute('data-section')!)]?.hidden) markHiddenSection(el, true);
+    });
     const s = scanPage(doc);
     s.elements.forEach((el) => {
       if (el.tagName !== 'IMG') return;
@@ -230,7 +241,12 @@ export default function App() {
     const link = selectedEl.closest('a[data-link-id]');
     const extra =
       link && link !== selectedEl ? scan.fields.filter((f) => f.kind === 'link' && scan.elements[f.elIndex] === link) : [];
-    return [...own, ...extra];
+    // La sección que contiene lo seleccionado, para poder ocultarla sin
+    // tener que atinar a hacer clic en un hueco vacío de la sección.
+    const sec = selectedEl.closest('[data-section]');
+    const section =
+      sec && sec !== selectedEl ? scan.fields.filter((f) => f.kind === 'section' && scan.elements[f.elIndex] === sec) : [];
+    return [...own, ...extra, ...section];
   }, [scan, selectedEl]);
 
   const selectField = (f: EditableField) => {

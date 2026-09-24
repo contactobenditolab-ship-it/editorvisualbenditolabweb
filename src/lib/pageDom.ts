@@ -58,6 +58,10 @@ export function scanPage(doc: Document): PageScan {
   doc.querySelectorAll<HTMLAnchorElement>('a[data-link-id]').forEach((a) =>
     add('link', a.getAttribute('data-link-id'), a, a.getAttribute('aria-label') || short(a.textContent) || ''),
   );
+  doc.querySelectorAll<HTMLElement>('[data-section]').forEach((el) => {
+    const heading = el.querySelector('h1, h2, h3');
+    add('section', el.getAttribute('data-section'), el, short(heading?.textContent) || el.getAttribute('data-section') || '');
+  });
 
   return { elements, fields, rootVars: discoverRootVars(doc) };
 }
@@ -159,8 +163,23 @@ export function applyTextToDoc(doc: Document, id: string, html: string, except?:
 const EDITOR_CSS = `
 [data-ve-hover]{outline:2px dashed rgba(54,148,239,.8)!important;outline-offset:2px;cursor:pointer!important;}
 [data-ve-selected]{outline:2px solid #ea6949!important;outline-offset:2px;}
+[data-ve-hidden]{opacity:.35!important;outline:2px dashed #F87171!important;outline-offset:-2px;}
 [data-ve-selected][contenteditable="true"]{outline-color:#3694ef!important;background:rgba(54,148,239,.08);cursor:text!important;}
 `;
+
+// Las secciones ocultas en la web (bl-images.js les pone display:none) se
+// siguen enseñando en el lienzo, atenuadas, para poder volver a mostrarlas.
+export const sectionKey = (id: string) => 'seccion:' + id;
+
+export function markHiddenSection(el: HTMLElement, hidden: boolean) {
+  if (hidden) {
+    el.style.display = '';
+    el.setAttribute('data-ve-hidden', '');
+  } else {
+    el.style.display = '';
+    el.removeAttribute('data-ve-hidden');
+  }
+}
 
 export function injectEditorStyles(doc: Document) {
   if (doc.getElementById('ve-editor-css')) return;

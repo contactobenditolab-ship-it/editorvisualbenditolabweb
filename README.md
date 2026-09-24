@@ -1,16 +1,18 @@
 # Editor visual · Bendito Lab
 
-Editor visual de la web oficial (repo `bendito-lab-canva`, www.benditolab.com). Hace lo mismo que el editor del `/admin` de la web, con otra interfaz: capas, inspector, paleta, vista escritorio/tablet/móvil.
+Editor visual de la web oficial (repo `bendito-lab-canva`, www.benditolab.com). Sustituye al antiguo `/admin` de la web, que se ha borrado: `www.benditolab.com/admin` redirige aquí.
 
 Todo lo que edita es lo de la web oficial. No hay datos propios ni backend propio:
 
-- Las páginas del lienzo son las reales (`portada.html`, `bendito-lab.html`…). La lista está en `src/data/sitePages.ts` y es la misma que `EDITOR_PAGINAS` de `js/admin-1.js`. Si se añade una página editable a la web, hay que añadirla en los dos sitios.
-- Lo editable se detecta en el HTML con los mismos atributos que usa `js/bl-images.js`: `data-edit` (textos), `img[data-slot]` (fotos), `data-color-bg` / `data-color-text` (colores), `a[data-link-id]` (enlaces) y las variables de color de `:root` (paleta).
-- Se guarda con los mismos endpoints que el admin: `/api/save-text`, `/api/save-color`, `/api/upload-image`, `/api/delete-image`, `/api/save-image-view`. El login usa la misma contraseña (`/api/auth`).
+- Las páginas del lienzo son las reales (`portada.html`, `bendito-lab.html`…). La lista está en `src/data/sitePages.ts`. Una página nueva de la web tiene que añadirse ahí y cargar `js/bl-images.js`.
+- Lo editable se detecta en el HTML con los mismos atributos que usa `js/bl-images.js`: `data-edit` (textos), `img[data-slot]` (fotos), `data-color-bg` / `data-color-text` (colores), `a[data-link-id]` (enlaces), `[data-section]` (secciones que se pueden ocultar) y las variables de color de `:root` (paleta).
+- Se guarda con los endpoints de la web: `/api/save-text`, `/api/save-color`, `/api/upload-image`, `/api/delete-image`, `/api/save-image-view`. El login usa la misma contraseña (`/api/auth`).
 
 ## Qué más hace (lo que antes estaba en el panel avanzado del admin)
 
-- **Carrusel de portada**: añadir, quitar y reordenar fotos. Cambia el HTML de `portada.html` con un commit vía `/api/github-publish`, igual que el admin, pero conservando los `data-slot` para que las fotos subidas sigan en su hueco.
+- **Ocultar secciones**: cada bloque marcado con `data-section` se puede ocultar o volver a mostrar. Se guarda en `links['seccion:<id>'].hidden` (vía `/api/save-color`, sin endpoint nuevo) y lo aplica `bl-images.js`.
+
+- **Carrusel de portada**: añadir, quitar y reordenar fotos. Cambia el HTML de `portada.html` con un commit vía `/api/github-publish`, conservando los `data-slot` para que las fotos subidas sigan en su hueco.
 - **Precios y calculadora**: tablas `precios_portal` y `calc_precios` de Supabase, vía `/api/db`.
 - **Banners**: generador de HTML de banner (foto, texto y botón) para pegar en una página. La lista vive en el navegador.
 - **Paleta**: variables de color de `:root`, con vuelta al valor original.
@@ -29,7 +31,7 @@ Así el iframe del lienzo es del mismo origen que el editor, se puede leer y toc
 
 ## Acceso privado
 
-El editor no es público. El proyecto de Vercel tiene activada la Vercel Authentication en todos los despliegues, también en el dominio propio (admin.benditolab.com): solo entra quien tenga sesión en Vercel y sea miembro del equipo Bendito Lab. Después pide además la contraseña del admin. Todo lleva `noindex` (cabecera, meta y `robots.txt`) para que los buscadores no lo indexen.
+El editor no es público. Se usa en https://editorvisualbenditolabweb.vercel.app, con la Vercel Authentication activada en todos los despliegues: solo entra quien tenga sesión en Vercel y sea miembro del equipo Bendito Lab. Después pide además la contraseña del admin. Todo lleva `noindex` (cabecera, meta y `robots.txt`) para que los buscadores no lo indexen.
 
 ## Local
 

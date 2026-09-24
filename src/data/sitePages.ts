@@ -1,7 +1,8 @@
 import { SitePage } from '../types';
 
-// Misma lista que EDITOR_PAGINAS en js/admin-1.js (bendito-lab-canva). Si se
-// añade una página editable a la web, hay que añadirla en los dos sitios.
+// Páginas de la web (bendito-lab-canva) que salen en el editor. Si se añade
+// una página nueva a la web, hay que añadirla aquí y cargar en ella
+// js/bl-images.js para que lo editado se aplique.
 export const SITE_PAGES: SitePage[] = [
   { archivo: 'portada.html', nombre: 'Portada', color: '#E2704A' },
   { archivo: 'bendito-lab.html', nombre: 'Bendito Lab', color: '#93ACA7' },
