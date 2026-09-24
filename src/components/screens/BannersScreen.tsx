@@ -37,7 +37,7 @@ function persist(b: Banner[]) {
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
-// Mismo HTML que generaba verCodigoBanner() en js/admin-1.js.
+// Mismo HTML que generaba verCodigoBanner() en el antiguo admin de la web.
 function bannerHtml(b: Banner): string {
   const bg = b.imagen ? ` url('${esc(b.imagen)}') center/cover no-repeat` : '';
   let inner = '';

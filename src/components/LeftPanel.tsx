@@ -18,6 +18,7 @@ const GROUPS: { kind: FieldKind; title: string; icon: string }[] = [
   { kind: 'color-bg', title: 'Fondos', icon: 'format_color_fill' },
   { kind: 'color-text', title: 'Color de texto', icon: 'format_color_text' },
   { kind: 'link', title: 'Enlaces', icon: 'link' },
+  { kind: 'section', title: 'Secciones', icon: 'view_agenda' },
 ];
 
 type Tab = 'capas' | 'paleta' | 'historial';

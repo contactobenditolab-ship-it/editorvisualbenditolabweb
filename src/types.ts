@@ -18,7 +18,7 @@ export interface SitePage {
   grupo?: string;
 }
 
-export type FieldKind = 'text' | 'image' | 'color-bg' | 'color-text' | 'link';
+export type FieldKind = 'text' | 'image' | 'color-bg' | 'color-text' | 'link' | 'section';
 
 // Un campo editable encontrado en el DOM de la página real. Los ids son los
 // mismos atributos que lee js/bl-images.js en la web:
@@ -27,6 +27,7 @@ export type FieldKind = 'text' | 'image' | 'color-bg' | 'color-text' | 'link';
 //   color-bg    → data-color-bg        (content.colors)
 //   color-text  → data-color-text      (content.colors)
 //   link        → a[data-link-id]      (content.links)
+//   section     → [data-section]       (content.links['seccion:<id>'].hidden)
 export interface EditableField {
   key: string; // kind + ':' + id, único dentro de la página
   kind: FieldKind;

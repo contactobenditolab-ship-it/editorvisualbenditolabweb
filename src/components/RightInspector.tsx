@@ -9,6 +9,7 @@ export interface InspectorActions {
   previewColor: (id: string, value: string) => void;
   saveColor: (id: string, value: string) => void;
   saveLink: (id: string, patch: { url?: string; hidden?: boolean }) => void;
+  saveSection: (id: string, hidden: boolean, el: HTMLElement) => void;
   uploadImage: (slot: string, file: File, img: HTMLImageElement) => Promise<void>;
   restoreImage: (slot: string) => void;
   saveImageView: (slot: string, view: ImageView) => void;
@@ -27,6 +28,7 @@ const KIND_TITLE: Record<EditableField['kind'], string> = {
   'color-bg': 'Color de fondo',
   'color-text': 'Color del texto',
   link: 'Enlace',
+  section: 'Sección',
 };
 
 export const RightInspector: React.FC<RightInspectorProps> = ({ selectedEl, fields, content, actions }) => {
@@ -75,6 +77,15 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ selectedEl, fiel
                   a={(selectedEl.closest('a[data-link-id]') as HTMLAnchorElement) || (selectedEl as HTMLAnchorElement)}
                   id={f.id}
                   hidden={!!content.links[f.id]?.hidden}
+                  actions={actions}
+                />
+              )}
+              {f.kind === 'section' && (
+                <SectionEditor
+                  key={f.key}
+                  el={(selectedEl.closest('[data-section]') as HTMLElement) || selectedEl}
+                  id={f.id}
+                  hidden={!!content.links['seccion:' + f.id]?.hidden}
                   actions={actions}
                 />
               )}
@@ -218,6 +229,25 @@ const LinkEditor: React.FC<{ a: HTMLAnchorElement; id: string; hidden: boolean; 
     </>
   );
 };
+
+const SectionEditor: React.FC<{ el: HTMLElement; id: string; hidden: boolean; actions: InspectorActions }> = ({
+  el,
+  id,
+  hidden,
+  actions,
+}) => (
+  <>
+    <label className="flex items-center gap-2 text-[12px] text-[#c3cad8] cursor-pointer">
+      <input type="checkbox" checked={hidden} onChange={(e) => actions.saveSection(id, e.target.checked, el)} />
+      Ocultar esta sección en la web
+    </label>
+    {hidden && (
+      <p className="text-[10px] text-[#F87171] leading-snug">
+        Los visitantes no la ven. Aquí sale atenuada para que puedas volver a mostrarla.
+      </p>
+    )}
+  </>
+);
 
 const ImageEditor: React.FC<{
   img: HTMLImageElement;

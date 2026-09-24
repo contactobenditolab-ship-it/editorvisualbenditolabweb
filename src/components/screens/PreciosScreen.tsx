@@ -5,7 +5,7 @@ import * as api from '../../lib/api';
 //   · precios_portal: lista de precios por sección (packs, extras…).
 //   · calc_precios:   documento único con los parámetros de la calculadora
 //                     interna B2B. Las claves son las mismas que CALC_FIELDS
-//                     de js/admin-1.js.
+//                     del antiguo admin de la web (js/admin-1.js, ya borrado).
 
 type Run = (title: string, p: Promise<unknown>) => Promise<void>;
 
