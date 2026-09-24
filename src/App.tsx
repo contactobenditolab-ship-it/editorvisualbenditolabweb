@@ -1,268 +1,329 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { TopHeader } from './components/TopHeader';
-import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { LeftPanel } from './components/LeftPanel';
 import { CanvasStage } from './components/CanvasStage';
-import { RightInspector } from './components/RightInspector';
-import { PreflightModal } from './components/PreflightModal';
+import { InspectorActions, RightInspector } from './components/RightInspector';
 import { SpotlightModal } from './components/SpotlightModal';
+import { LoginScreen } from './components/LoginScreen';
+import { BrandColorsDatalist } from './components/ColorInput';
 import { MediaLibraryScreen } from './components/screens/MediaLibraryScreen';
 import { ProductsScreen } from './components/screens/ProductsScreen';
-import { NewsletterScreen } from './components/screens/NewsletterScreen';
-import { ConfigScreen } from './components/screens/ConfigScreen';
-import { PreviewOverlay } from './components/screens/PreviewOverlay';
+import { ActiveScreen, EditableField, SaveLogEntry, SaveState, SitePage, ViewportMode } from './types';
+import { SITE_PAGES, SITE_URL } from './data/sitePages';
+import * as api from './lib/api';
 import {
-  ActiveScreen,
-  ViewportMode,
-  EditableHeroContent,
-  HistoryEntry,
-} from './types';
-import {
-  INITIAL_HERO_CONTENT,
-  INITIAL_HISTORY,
-  INITIAL_PREFLIGHT,
-} from './data/mockData';
+  PageScan,
+  applyColorToDoc,
+  applyTextToDoc,
+  applyView,
+  hasClippingAncestor,
+  rootVarValue,
+  scanPage,
+} from './lib/pageDom';
+
+const EMPTY_CONTENT: api.SiteContent = { images: {}, imageView: {}, colors: {}, texts: {}, links: {} };
+
+function initialScreen(): ActiveScreen {
+  const p = new URLSearchParams(location.search).get('pagina');
+  if (p && SITE_PAGES.some((x) => x.archivo === p)) return { kind: 'page', archivo: p };
+  return { kind: 'page', archivo: SITE_PAGES[0].archivo };
+}
+
+// Espera a que la propia página termine su fetch de /api/content (lo lanza
+// js/bl-images.js al cargar) para no escanear textos que ese fetch va a
+// sustituir un instante después. Como mucho 4 s.
+function waitForPageContent(win: Window): Promise<void> {
+  return new Promise((resolve) => {
+    const start = Date.now();
+    const tick = () => {
+      const done = win.performance
+        .getEntriesByType('resource')
+        .some((e) => e.name.includes('/api/content') && (e as PerformanceResourceTiming).responseEnd > 0);
+      if (done || Date.now() - start > 4000) setTimeout(resolve, 60);
+      else setTimeout(tick, 100);
+    };
+    tick();
+  });
+}
 
 export default function App() {
-  const [activeScreen, setActiveScreen] = useState<ActiveScreen>('contacto');
-  const [viewportMode, setViewportMode] = useState<ViewportMode>('1440px');
-  const [heroContent, setHeroContent] = useState<EditableHeroContent>(INITIAL_HERO_CONTENT);
-  const [history, setHistory] = useState<HistoryEntry[]>(INITIAL_HISTORY);
-  const [selectedElementId, setSelectedElementId] = useState<string>('title');
-  const [isPreflightOpen, setIsPreflightOpen] = useState<boolean>(true);
-  const [isSpotlightOpen, setIsSpotlightOpen] = useState<boolean>(false);
-  const [isPreviewOpen, setIsPreviewOpen] = useState<boolean>(false);
-  const [publishSuccessMessage, setPublishSuccessMessage] = useState<string | null>(null);
+  const [authed, setAuthed] = useState(() => !!api.getToken());
+  const [loginNotice, setLoginNotice] = useState('');
+  const [screen, setScreen] = useState<ActiveScreen>(initialScreen);
+  const [viewport, setViewport] = useState<ViewportMode>('desktop');
+  const [content, setContent] = useState<api.SiteContent>(EMPTY_CONTENT);
+  const [scan, setScan] = useState<PageScan | null>(null);
+  const [rootVars, setRootVars] = useState<{ name: string; value: string }[]>([]);
+  const [selectedEl, setSelectedEl] = useState<HTMLElement | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
+  const [saveLog, setSaveLog] = useState<SaveLogEntry[]>([]);
+  const [spotlight, setSpotlight] = useState(false);
+  const docRef = useRef<Document | null>(null);
+  const pending = useRef(0);
 
-  // Global Keyboard Shortcuts (⌘K for Spotlight, ⌘Z for undo)
+  const page: SitePage | undefined =
+    screen.kind === 'page' ? SITE_PAGES.find((p) => p.archivo === screen.archivo) : undefined;
+
+  const loadContent = useCallback(() => {
+    api
+      .fetchContent()
+      .then(setContent)
+      .catch(() => {});
+  }, []);
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    if (authed) loadContent();
+  }, [authed, loadContent]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setIsSpotlightOpen((prev) => !prev);
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        handleUndo();
+        setSpotlight((v) => !v);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const handleUpdateHeroContent = (updated: Partial<EditableHeroContent>) => {
-    setHeroContent((prev) => {
-      const next = { ...prev, ...updated };
-      // Register history entry
-      const newEntry: HistoryEntry = {
-        id: `hist-${Date.now()}`,
-        title: updated.boxModel ? 'Padding y espaciado ajustado' : 'Propiedad modificada',
-        timestamp: 'Justo ahora',
-        author: 'Usuario actual',
-        isCurrent: true,
-      };
-      setHistory((prevH) => [
-        newEntry,
-        ...prevH.map((item) => ({ ...item, isCurrent: false })),
-      ]);
-      return next;
-    });
+  // Mantiene ?pagina= en la URL para poder recargar o compartir el enlace.
+  useEffect(() => {
+    if (screen.kind !== 'page') return;
+    const url = new URL(location.href);
+    url.searchParams.set('pagina', screen.archivo);
+    history.replaceState(null, '', url);
+  }, [screen]);
+
+  const openScreen = (s: ActiveScreen) => {
+    setSelectedEl(null);
+    setScan(null);
+    docRef.current = null;
+    setScreen(s);
   };
 
-  const handleRevertHistory = (id: string) => {
-    const item = history.find((h) => h.id === id);
-    if (!item) return;
-    setPublishSuccessMessage(`Revertido a: "${item.title}"`);
-    setTimeout(() => setPublishSuccessMessage(null), 3000);
-  };
-
-  const handleUndo = () => {
-    if (history.length > 1) {
-      const current = history[0];
-      setHistory((prev) => prev.slice(1));
-      setPublishSuccessMessage(`Deshecho: "${current.title}"`);
-      setTimeout(() => setPublishSuccessMessage(null), 2500);
+  // ── Guardado ──────────────────────────────────────────────────────────
+  const run = useCallback(async (title: string, p: Promise<unknown>) => {
+    pending.current++;
+    setSaveState({ kind: 'saving' });
+    const entry: SaveLogEntry = { id: Math.random().toString(36).slice(2), title, at: new Date(), ok: true };
+    try {
+      await p;
+      if (--pending.current === 0) setSaveState({ kind: 'ok', at: new Date() });
+    } catch (e: any) {
+      pending.current--;
+      entry.ok = false;
+      entry.error = e.message;
+      setSaveState({ kind: 'error', msg: '⚠ ' + (e.message || 'Error al guardar') });
+      if (e instanceof api.AuthError) {
+        setLoginNotice(e.message);
+        setAuthed(false);
+      }
     }
+    setSaveLog((l) => [entry, ...l].slice(0, 100));
+  }, []);
+
+  const pageName = page?.nombre || '';
+  const actions = useMemo<InspectorActions>(
+    () => ({
+      saveText: (id, html, el) => {
+        if (docRef.current) applyTextToDoc(docRef.current, id, html, el);
+        setContent((c) => ({ ...c, texts: { ...c.texts, [id]: html } }));
+        run(`Texto · ${pageName}`, api.saveText(id, html));
+      },
+      previewColor: (id, value) => {
+        if (docRef.current) applyColorToDoc(docRef.current, id, value);
+      },
+      saveColor: (id, value) => {
+        setContent((c) => ({ ...c, colors: { ...c.colors, [id]: value } }));
+        run(`Color ${id} → ${value}`, api.saveColor(id, value));
+      },
+      saveLink: (id, patch) => {
+        setContent((c) => ({ ...c, links: { ...c.links, [id]: { ...c.links[id], ...patch } } }));
+        run(`Enlace ${id}`, api.saveLink(id, patch));
+      },
+      uploadImage: async (slot, file, img) => {
+        const p = (async () => {
+          const dataUrl = await api.resizeImageToDataUrl(file);
+          const r = await api.uploadImage(slot, dataUrl);
+          const doc = img.ownerDocument;
+          doc.querySelectorAll<HTMLImageElement>('img[data-slot]').forEach((el) => {
+            if (el.getAttribute('data-slot') !== slot) return;
+            el.removeAttribute('srcset');
+            el.src = r.url;
+            applyView(el, null); // la API resetea el encuadre con cada foto nueva
+          });
+          setContent((c) => {
+            const imageView = { ...c.imageView };
+            delete imageView[slot];
+            return { ...c, images: { ...c.images, [slot]: r.url }, imageView };
+          });
+        })();
+        await run(`Foto ${slot}`, p);
+      },
+      restoreImage: (slot) => {
+        const p = api.deleteImage(slot).then(() => {
+          setContent((c) => {
+            const images = { ...c.images };
+            const imageView = { ...c.imageView };
+            delete images[slot];
+            delete imageView[slot];
+            return { ...c, images, imageView };
+          });
+          // La foto original solo está en el HTML estático: recargar la página.
+          setSelectedEl(null);
+          setReloadKey(Date.now());
+        });
+        run(`Foto original en ${slot}`, p);
+      },
+      saveImageView: (slot, view) => {
+        setContent((c) => ({ ...c, imageView: { ...c.imageView, [slot]: view } }));
+        run(`Encuadre ${slot}`, api.saveImageView(slot, view));
+      },
+    }),
+    [run, pageName],
+  );
+
+  // ── Página cargada en el lienzo ────────────────────────────────────────
+  const contentRef = useRef(content);
+  contentRef.current = content;
+  const onReady = useCallback(async (doc: Document) => {
+    docRef.current = doc;
+    if (doc.defaultView) await waitForPageContent(doc.defaultView);
+    if (docRef.current !== doc) return; // se cambió de página mientras tanto
+    const c = contentRef.current;
+    // Aplica lo que el editor sabe que está guardado (incluidos cambios de
+    // esta sesión que la caché de la página aún no tenga).
+    doc.querySelectorAll<HTMLElement>('[data-edit]').forEach((el) => {
+      const id = el.getAttribute('data-edit')!;
+      if (c.texts[id] !== undefined) el.innerHTML = c.texts[id];
+    });
+    Object.entries(c.colors).forEach(([id, v]) => applyColorToDoc(doc, id, v));
+    const s = scanPage(doc);
+    s.elements.forEach((el) => {
+      if (el.tagName !== 'IMG') return;
+      const slot = el.getAttribute('data-slot')!;
+      if (c.images[slot] && (el as HTMLImageElement).src !== c.images[slot]) (el as HTMLImageElement).src = c.images[slot];
+      if (c.imageView[slot] && hasClippingAncestor(el)) applyView(el, c.imageView[slot]);
+    });
+    setScan(s);
+    setRootVars(s.rootVars.map((name) => ({ name, value: c.colors[name] || rootVarValue(doc, name) })));
+  }, []);
+
+  const selectedFields = useMemo(() => {
+    if (!scan || !selectedEl) return [];
+    const own = scan.fields.filter((f) => scan.elements[f.elIndex] === selectedEl);
+    const link = selectedEl.closest('a[data-link-id]');
+    const extra =
+      link && link !== selectedEl ? scan.fields.filter((f) => f.kind === 'link' && scan.elements[f.elIndex] === link) : [];
+    return [...own, ...extra];
+  }, [scan, selectedEl]);
+
+  const selectField = (f: EditableField) => {
+    const el = scan?.elements[f.elIndex];
+    if (!el) return;
+    setSelectedEl(el);
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
 
-  const handleRedo = () => {
-    setPublishSuccessMessage('Todo sincronizado con el último punto de control');
-    setTimeout(() => setPublishSuccessMessage(null), 2000);
+  const logout = () => {
+    api.setToken(null);
+    setAuthed(false);
+    setLoginNotice('');
   };
 
-  const handlePublish = () => {
-    setPublishSuccessMessage('🚀 ¡Publicación en Producción Master completada con éxito en Cloud CDN!');
-    setIsPreflightOpen(false);
-    setTimeout(() => setPublishSuccessMessage(null), 4000);
-  };
+  if (!authed) {
+    return (
+      <LoginScreen
+        notice={loginNotice}
+        onLogin={() => {
+          setLoginNotice('');
+          setAuthed(true);
+          setReloadKey(Date.now());
+        }}
+      />
+    );
+  }
+
+  const title = page ? page.nombre : screen.kind === 'biblioteca' ? 'Fotos subidas' : 'Catálogo';
 
   return (
-    <div className="min-h-screen bg-[#0e131f] text-[#dee2f3] font-body selection:bg-[#3694ef] selection:text-white">
-      {/* Toast Notification */}
-      {publishSuccessMessage && (
-        <div className="fixed top-16 right-8 z-50 bg-[#1a2234] border border-[#10B981] text-[#dee2f3] text-[13px] px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-top-4">
-          <span className="material-symbols-outlined text-[20px] text-[#10B981]">
-            verified
-          </span>
-          <span className="font-medium">{publishSuccessMessage}</span>
-        </div>
-      )}
-
-      {/* Fixed Left Sidebar */}
-      <Sidebar
-        activeScreen={activeScreen}
-        onSelectScreen={(screen) => {
-          setActiveScreen(screen);
-          // If navigating to newsletter, keep user in that screen
-        }}
-      />
-
-      {/* Fixed Top Header */}
+    <div className="min-h-screen bg-[#0e131f] text-[#dee2f3] font-body">
+      <BrandColorsDatalist />
+      <Sidebar activeScreen={screen} onSelectScreen={openScreen} onLogout={logout} />
       <TopHeader
-        viewportMode={viewportMode}
-        onSetViewport={setViewportMode}
-        isPreviewMode={isPreviewOpen}
-        onTogglePreview={() => setIsPreviewOpen(!isPreviewOpen)}
-        onPublish={handlePublish}
+        title={title}
+        color={page?.color}
+        viewportMode={viewport}
+        onSetViewport={setViewport}
+        showViewport={!!page}
+        saveState={saveState}
+        publicUrl={page ? SITE_URL + '/' + page.archivo : undefined}
+        onReload={
+          page
+            ? () => {
+                setSelectedEl(null);
+                loadContent();
+                setReloadKey(Date.now());
+              }
+            : undefined
+        }
+        onOpenSpotlight={() => setSpotlight(true)}
       />
 
-      {/* Main Workspace Area (Offset by Sidebar and Header) */}
-      <div className="pl-72 pt-14 min-h-screen flex flex-col">
-        <main className="p-4 sm:p-6 flex-1 flex flex-col">
-          {/* Top Workspace Action Toolbar */}
-          <WorkspaceToolbar
-            activeScreen={activeScreen}
-            onSelectScreen={setActiveScreen}
-            viewportMode={viewportMode}
-            onSetViewport={setViewportMode}
-            historyCount={history.length}
-            onUndo={handleUndo}
-            onRedo={handleRedo}
-            onToggleHistory={() => {
-              // Switch to layers/history tab if in studio editor
-              setSelectedElementId('title');
-            }}
-            onOpenSpotlight={() => setIsSpotlightOpen(true)}
-            onOpenPreflight={() => setIsPreflightOpen((prev) => !prev)}
-            onPublish={handlePublish}
-            onTogglePreview={() => setIsPreviewOpen(true)}
-            isPreviewMode={isPreviewOpen}
-          />
-
-          {/* SCREEN ROUTING */}
-          {activeScreen === 'contacto' || activeScreen === 'inicio' || activeScreen === 'bendito-lab' || activeScreen === 'dilo-bonito' || activeScreen === 'colaboradores' ? (
-            /* STUDIO 3-PANE WORKSPACE (Flagsheet screen matching image exactly) */
-            <div className="grid grid-cols-12 gap-4 items-start w-full relative flex-1">
-              {/* Left Docked Panel (3 cols) */}
-              <div className="col-span-12 lg:col-span-3">
-                <LeftPanel
-                  history={history}
-                  onRevertHistory={handleRevertHistory}
-                  selectedElementId={selectedElementId}
-                  onSelectElement={setSelectedElementId}
-                />
-              </div>
-
-              {/* Center Artboard Stage (6 cols) */}
-              <div className="col-span-12 lg:col-span-6">
-                <CanvasStage
-                  viewportMode={viewportMode}
-                  heroContent={heroContent}
-                  onUpdateHeroContent={handleUpdateHeroContent}
-                  selectedElementId={selectedElementId}
-                  onSelectElement={setSelectedElementId}
-                  onDuplicateElement={() => {
-                    handleUpdateHeroContent({
-                      titlePart1: 'Copia: ' + heroContent.titlePart1,
-                    });
-                  }}
-                  onCopyElement={() => {
-                    navigator.clipboard?.writeText(
-                      `${heroContent.titlePart1} ${heroContent.highlightText} ${heroContent.titlePart2}`
-                    );
-                  }}
-                  onDeleteElement={() => {
-                    handleUpdateHeroContent({
-                      subtitle: '',
-                    });
-                  }}
-                />
-              </div>
-
-              {/* Right Docked Inspector (3 cols) */}
-              <div className="col-span-12 lg:col-span-3">
-                <RightInspector
-                  heroContent={heroContent}
-                  onUpdateHeroContent={handleUpdateHeroContent}
-                  selectedElementId={selectedElementId}
-                />
-              </div>
-            </div>
-          ) : activeScreen === 'biblioteca' ? (
-            /* Multimedia Storage Screen */
-            <div className="p-2">
-              <MediaLibraryScreen />
-            </div>
-          ) : activeScreen === 'productos' ? (
-            /* Products & Merch Screen */
-            <div className="p-2">
-              <ProductsScreen />
-            </div>
-          ) : activeScreen.startsWith('newsletter') ? (
-            /* Newsletter Campaign Screen */
-            <div className="p-2">
-              <NewsletterScreen
-                campaignName={
-                  activeScreen === 'newsletter-empresas'
-                    ? 'Empresas'
-                    : activeScreen === 'newsletter-eventos'
-                    ? 'Eventos'
-                    : activeScreen === 'newsletter-club-bendito'
-                    ? 'Club Bendito'
-                    : 'Campaña Verano'
-                }
+      <div className="pl-64 pt-14">
+        {page ? (
+          <main className="h-[calc(100vh-56px)] p-3 grid grid-cols-[260px_minmax(0,1fr)_300px] gap-3">
+            <LeftPanel
+              fields={scan?.fields || []}
+              rootVars={rootVars}
+              selectedElIndex={scan && selectedEl ? scan.elements.indexOf(selectedEl) : null}
+              saveLog={saveLog}
+              onSelectField={selectField}
+              onRootVarInput={(name, v) => docRef.current?.documentElement.style.setProperty('--' + name, v)}
+              onRootVarCommit={(name, v) => {
+                setRootVars((rv) => rv.map((x) => (x.name === name ? { ...x, value: v } : x)));
+                actions.saveColor(name, v);
+              }}
+            />
+            <CanvasStage
+              page={page}
+              viewportMode={viewport}
+              reloadKey={reloadKey}
+              selectedEl={selectedEl}
+              editableElements={scan?.elements || []}
+              onReady={onReady}
+              onSelect={setSelectedEl}
+            />
+            <RightInspector selectedEl={selectedEl} fields={selectedFields} content={content} actions={actions} />
+          </main>
+        ) : (
+          <main className="p-6">
+            {screen.kind === 'biblioteca' && (
+              <MediaLibraryScreen
+                content={content}
+                onOpenPage={(archivo) => openScreen({ kind: 'page', archivo })}
+                onRestore={actions.restoreImage}
               />
-            </div>
-          ) : activeScreen === 'configuracion' ? (
-            /* Settings & Configuration Screen */
-            <div className="p-2">
-              <ConfigScreen />
-            </div>
-          ) : null}
-        </main>
+            )}
+            {screen.kind === 'productos' && <ProductsScreen />}
+          </main>
+        )}
       </div>
 
-      {/* Floating Pre-Flight Validation Modal (as shown in bottom-right corner) */}
-      <PreflightModal
-        isOpen={isPreflightOpen}
-        onClose={() => setIsPreflightOpen(false)}
-        onPublish={handlePublish}
-        items={INITIAL_PREFLIGHT}
-      />
-
-      {/* Command Spotlight ⌘K Modal */}
       <SpotlightModal
-        isOpen={isSpotlightOpen}
-        onClose={() => setIsSpotlightOpen(false)}
-        onSelectScreen={(scr) => {
-          setActiveScreen(scr);
-          setIsSpotlightOpen(false);
+        isOpen={spotlight}
+        fields={scan?.fields || []}
+        onClose={() => setSpotlight(false)}
+        onSelectPage={(p) => {
+          setSpotlight(false);
+          openScreen({ kind: 'page', archivo: p.archivo });
         }}
-        onSelectElement={(id) => {
-          setSelectedElementId(id);
-          setIsSpotlightOpen(false);
+        onSelectField={(f) => {
+          setSpotlight(false);
+          selectField(f);
         }}
       />
-
-      {/* Fullscreen Live Website Preview Mode */}
-      {isPreviewOpen && (
-        <PreviewOverlay
-          heroContent={heroContent}
-          onClose={() => setIsPreviewOpen(false)}
-          onPublish={handlePublish}
-        />
-      )}
     </div>
   );
 }
