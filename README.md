@@ -19,6 +19,10 @@ Así el iframe del lienzo es del mismo origen que el editor, se puede leer y toc
 
 `public/sw.js` es un service worker vacío que se da de baja solo. Existe para que el de la web no se instale en el dominio del editor y lo deje cacheado.
 
+## Acceso privado
+
+El editor no es público. El proyecto de Vercel tiene activada la Vercel Authentication en todos los despliegues, también en el dominio propio (admin.benditolab.com): solo entra quien tenga sesión en Vercel y sea miembro del equipo Bendito Lab. Después pide además la contraseña del admin. Todo lleva `noindex` (cabecera, meta y `robots.txt`) para que los buscadores no lo indexen.
+
 ## Local
 
 ```
