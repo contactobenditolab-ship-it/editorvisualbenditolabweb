@@ -9,7 +9,6 @@ const ROWS: [string, string][] = [
   ['Textos, colores y enlaces editados', 'Supabase Storage, bucket sitio-contenido (site-content.json)'],
   ['Fotos subidas y encuadres', 'Supabase, tabla sitio_imagenes y bucket sitio-imagenes'],
   ['Carrusel de portada', 'HTML de portada.html, publicado con commit en GitHub'],
-  ['Precios del portal y calculadora', 'Supabase, tablas precios_portal y calc_precios'],
   ['Catálogo', 'Supabase, gestionado desde Bendito OS'],
 ];
 

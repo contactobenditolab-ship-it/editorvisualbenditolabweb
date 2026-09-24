@@ -10,7 +10,6 @@ import { BrandColorsDatalist } from './components/ColorInput';
 import { MediaLibraryScreen } from './components/screens/MediaLibraryScreen';
 import { ProductsScreen } from './components/screens/ProductsScreen';
 import { CarruselScreen } from './components/screens/CarruselScreen';
-import { PreciosScreen } from './components/screens/PreciosScreen';
 import { BannersScreen } from './components/screens/BannersScreen';
 import { AjustesScreen } from './components/screens/AjustesScreen';
 import { UpdateBanner } from './components/UpdateBanner';
@@ -33,7 +32,6 @@ const SCREEN_TITLES: Record<string, string> = {
   biblioteca: 'Fotos subidas',
   productos: 'Artículos del catálogo',
   carrusel: 'Carrusel de portada',
-  precios: 'Precios y calculadora',
   banners: 'Banners',
   ajustes: 'Ajustes',
 };
@@ -339,7 +337,6 @@ export default function App() {
             )}
             {screen.kind === 'productos' && <ProductsScreen />}
             {screen.kind === 'carrusel' && <CarruselScreen content={content} run={run} onContentChange={loadContent} />}
-            {screen.kind === 'precios' && <PreciosScreen run={run} />}
             {screen.kind === 'banners' && <BannersScreen run={run} />}
             {screen.kind === 'ajustes' && <AjustesScreen />}
           </main>

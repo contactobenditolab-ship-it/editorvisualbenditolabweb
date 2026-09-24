@@ -7,7 +7,6 @@ export type ActiveScreen =
   | { kind: 'biblioteca' }
   | { kind: 'productos' }
   | { kind: 'carrusel' }
-  | { kind: 'precios' }
   | { kind: 'banners' }
   | { kind: 'ajustes' };
 
