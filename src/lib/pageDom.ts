@@ -7,7 +7,7 @@ import { ImageView } from './api';
 export interface PageScan {
   elements: HTMLElement[];
   fields: EditableField[];
-  rootVars: string[];
+  rootVars: { name: string; original: string }[];
 }
 
 function short(s: string | null | undefined, n = 48): string {
@@ -68,8 +68,8 @@ export function normalizeSrc(src: string | null): string {
 
 // Variables CSS de color declaradas en :root (--deep, --poppy…). Guardarlas
 // con su nombre como id hace que bl-images.js las reaplique en todo el sitio.
-export function discoverRootVars(doc: Document): string[] {
-  const names: string[] = [];
+export function discoverRootVars(doc: Document): { name: string; original: string }[] {
+  const names: { name: string; original: string }[] = [];
   for (const sheet of Array.from(doc.styleSheets)) {
     let rules: CSSRuleList | null = null;
     try {
@@ -88,7 +88,9 @@ export function discoverRootVars(doc: Document): string[] {
         const val = r.style.getPropertyValue(prop).trim();
         // Solo las que son un color; --radius, --font… no se pueden editar
         // con un selector de color.
-        if (/^#|^rgb|^hsl/i.test(val) && !names.includes(name)) names.push(name);
+        // `original` es el valor escrito en el CSS de la página, antes de
+        // que bl-images.js aplique el color guardado encima.
+        if (/^#|^rgb|^hsl/i.test(val) && !names.some((n) => n.name === name)) names.push({ name, original: toHex(val) });
       }
     }
   }

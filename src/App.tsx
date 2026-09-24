@@ -9,6 +9,11 @@ import { LoginScreen } from './components/LoginScreen';
 import { BrandColorsDatalist } from './components/ColorInput';
 import { MediaLibraryScreen } from './components/screens/MediaLibraryScreen';
 import { ProductsScreen } from './components/screens/ProductsScreen';
+import { CarruselScreen } from './components/screens/CarruselScreen';
+import { PreciosScreen } from './components/screens/PreciosScreen';
+import { BannersScreen } from './components/screens/BannersScreen';
+import { AjustesScreen } from './components/screens/AjustesScreen';
+import { UpdateBanner } from './components/UpdateBanner';
 import { ActiveScreen, EditableField, SaveLogEntry, SaveState, SitePage, ViewportMode } from './types';
 import { SITE_PAGES, SITE_URL } from './data/sitePages';
 import * as api from './lib/api';
@@ -21,6 +26,15 @@ import {
   rootVarValue,
   scanPage,
 } from './lib/pageDom';
+
+const SCREEN_TITLES: Record<string, string> = {
+  biblioteca: 'Fotos subidas',
+  productos: 'Catálogo',
+  carrusel: 'Carrusel de portada',
+  precios: 'Precios y calculadora',
+  banners: 'Banners',
+  ajustes: 'Ajustes',
+};
 
 const EMPTY_CONTENT: api.SiteContent = { images: {}, imageView: {}, colors: {}, texts: {}, links: {} };
 
@@ -54,7 +68,7 @@ export default function App() {
   const [viewport, setViewport] = useState<ViewportMode>('desktop');
   const [content, setContent] = useState<api.SiteContent>(EMPTY_CONTENT);
   const [scan, setScan] = useState<PageScan | null>(null);
-  const [rootVars, setRootVars] = useState<{ name: string; value: string }[]>([]);
+  const [rootVars, setRootVars] = useState<{ name: string; value: string; original: string }[]>([]);
   const [selectedEl, setSelectedEl] = useState<HTMLElement | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
@@ -207,7 +221,7 @@ export default function App() {
       if (c.imageView[slot] && hasClippingAncestor(el)) applyView(el, c.imageView[slot]);
     });
     setScan(s);
-    setRootVars(s.rootVars.map((name) => ({ name, value: c.colors[name] || rootVarValue(doc, name) })));
+    setRootVars(s.rootVars.map(({ name, original }) => ({ name, original, value: c.colors[name] || rootVarValue(doc, name) })));
   }, []);
 
   const selectedFields = useMemo(() => {
@@ -245,11 +259,12 @@ export default function App() {
     );
   }
 
-  const title = page ? page.nombre : screen.kind === 'biblioteca' ? 'Fotos subidas' : 'Catálogo';
+  const title = page ? page.nombre : SCREEN_TITLES[screen.kind] || '';
 
   return (
     <div className="min-h-screen bg-[#0e131f] text-[#dee2f3] font-body">
       <BrandColorsDatalist />
+      <UpdateBanner />
       <Sidebar activeScreen={screen} onSelectScreen={openScreen} onLogout={logout} />
       <TopHeader
         title={title}
@@ -307,6 +322,10 @@ export default function App() {
               />
             )}
             {screen.kind === 'productos' && <ProductsScreen />}
+            {screen.kind === 'carrusel' && <CarruselScreen content={content} run={run} onContentChange={loadContent} />}
+            {screen.kind === 'precios' && <PreciosScreen run={run} />}
+            {screen.kind === 'banners' && <BannersScreen run={run} />}
+            {screen.kind === 'ajustes' && <AjustesScreen />}
           </main>
         )}
       </div>

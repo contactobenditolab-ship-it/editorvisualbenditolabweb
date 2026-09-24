@@ -5,7 +5,11 @@ export type ViewportMode = 'desktop' | 'tablet' | 'mobile';
 export type ActiveScreen =
   | { kind: 'page'; archivo: string }
   | { kind: 'biblioteca' }
-  | { kind: 'productos' };
+  | { kind: 'productos' }
+  | { kind: 'carrusel' }
+  | { kind: 'precios' }
+  | { kind: 'banners' }
+  | { kind: 'ajustes' };
 
 export interface SitePage {
   archivo: string;
