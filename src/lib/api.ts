@@ -177,35 +177,3 @@ export async function ghGetFile(path: string): Promise<{ text: string; sha: stri
 
 export const ghPutFile = (path: string, text: string, message: string, sha: string) =>
   post('/api/github-publish', { op: 'put', path, content: utf8ToB64(text), message, sha });
-
-// ── Supabase (api/db) ───────────────────────────────────────────────────
-async function dbGet<T>(params: Record<string, string>): Promise<T> {
-  const headers: Record<string, string> = {};
-  const token = getToken();
-  if (token) headers.Authorization = 'Bearer ' + token;
-  const r = await fetch('/api/db?' + new URLSearchParams(params), { headers });
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 401) {
-    setToken(null);
-    throw new AuthError('La sesión ha caducado, vuelve a entrar');
-  }
-  if (!r.ok || d.error) throw new Error(d.error || `Error ${r.status}`);
-  return d.data as T;
-}
-
-export interface PrecioPortal {
-  id: string;
-  seccion: string;
-  nombre: string;
-  precio: string;
-  tipo: 'fijo' | 'desde' | 'consultar';
-  visible: boolean;
-  orden: number;
-}
-
-export const fetchPreciosPortal = () => dbGet<PrecioPortal[]>({ tabla: 'precios_portal' });
-export const savePrecioPortal = (p: PrecioPortal) => post('/api/db', { accion: 'guardarPrecio', datos: p });
-export const deletePrecioPortal = (id: string) => post('/api/db', { accion: 'eliminarPrecio', id });
-
-export const fetchCalcPrecios = () => dbGet<Record<string, string>>({ tabla: 'calc_precios' });
-export const saveCalcPrecios = (datos: Record<string, string>) => post('/api/db', { accion: 'guardarCalcPrecios', datos });

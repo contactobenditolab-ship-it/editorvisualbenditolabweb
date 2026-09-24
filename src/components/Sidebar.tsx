@@ -8,9 +8,8 @@ interface SidebarProps {
   onLogout: () => void;
 }
 
-const TOOLS: { kind: 'carrusel' | 'precios' | 'banners' | 'ajustes'; icon: string; label: string }[] = [
+const TOOLS: { kind: 'carrusel' | 'banners' | 'ajustes'; icon: string; label: string }[] = [
   { kind: 'carrusel', icon: 'view_carousel', label: 'Carrusel de portada' },
-  { kind: 'precios', icon: 'euro', label: 'Precios y calculadora' },
   { kind: 'banners', icon: 'wallpaper', label: 'Banners' },
   { kind: 'ajustes', icon: 'settings', label: 'Ajustes' },
 ];

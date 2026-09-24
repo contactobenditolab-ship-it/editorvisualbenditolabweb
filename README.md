@@ -13,7 +13,6 @@ Todo lo que edita es lo de la web oficial. No hay datos propios ni backend propi
 - **Ocultar secciones**: cada bloque marcado con `data-section` se puede ocultar o volver a mostrar. Se guarda en `links['seccion:<id>'].hidden` (vía `/api/save-color`, sin endpoint nuevo) y lo aplica `bl-images.js`.
 
 - **Carrusel de portada**: añadir, quitar y reordenar fotos. Cambia el HTML de `portada.html` con un commit vía `/api/github-publish`, conservando los `data-slot` para que las fotos subidas sigan en su hueco.
-- **Precios y calculadora**: tablas `precios_portal` y `calc_precios` de Supabase, vía `/api/db`.
 - **Banners**: generador de HTML de banner (foto, texto y botón) para pegar en una página. La lista vive en el navegador.
 - **Paleta**: variables de color de `:root`, con vuelta al valor original.
 - **Ajustes**: tipografías y cómo está montada la web.
