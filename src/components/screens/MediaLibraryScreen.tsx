@@ -37,7 +37,7 @@ export const MediaLibraryScreen: React.FC<Props> = ({ content, onOpenPage, onRes
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Filtrar por hueco…"
-          className="bg-[#090e1a] border border-[#222C40] rounded px-3 py-1.5 text-[12px] text-[#dee2f3] focus:outline-none focus:border-[#3694ef] w-64"
+          className="bg-[#090e1a] border border-[#222C40] rounded px-3 py-1.5 text-[12px] text-[#dee2f3] focus:outline-none focus:border-[#3694ef] w-full sm:w-64"
         />
       </div>
 

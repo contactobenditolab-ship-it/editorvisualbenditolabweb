@@ -173,7 +173,7 @@ export const CarruselScreen: React.FC<Props> = ({ content, run, onContentChange 
                   if (drag !== null) move(drag, i);
                   setDrag(null);
                 }}
-                className={`flex items-center gap-3 p-2 bg-[#161b28] border rounded-lg ${
+                className={`flex flex-wrap sm:flex-nowrap items-center gap-3 p-2 bg-[#161b28] border rounded-lg ${
                   drag === i ? 'border-[#ea6949] opacity-60' : 'border-[#222C40]'
                 }`}
               >
