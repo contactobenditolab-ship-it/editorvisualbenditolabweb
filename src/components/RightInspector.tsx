@@ -1,442 +1,342 @@
-import React, { useState } from 'react';
-import { EditableHeroContent, BoxModelValues } from '../types';
+import React, { useEffect, useRef, useState } from 'react';
+import { EditableField } from '../types';
+import { ImageView, SiteContent } from '../lib/api';
+import { applyView, currentColor, hasClippingAncestor } from '../lib/pageDom';
+import { BrandSwatches, ColorInput } from './ColorInput';
 
-interface RightInspectorProps {
-  heroContent: EditableHeroContent;
-  onUpdateHeroContent: (updated: Partial<EditableHeroContent>) => void;
-  selectedElementId: string;
+export interface InspectorActions {
+  saveText: (id: string, html: string, el: HTMLElement) => void;
+  previewColor: (id: string, value: string) => void;
+  saveColor: (id: string, value: string) => void;
+  saveLink: (id: string, patch: { url?: string; hidden?: boolean }) => void;
+  uploadImage: (slot: string, file: File, img: HTMLImageElement) => Promise<void>;
+  restoreImage: (slot: string) => void;
+  saveImageView: (slot: string, view: ImageView) => void;
 }
 
-export const RightInspector: React.FC<RightInspectorProps> = ({
-  heroContent,
-  onUpdateHeroContent,
-  selectedElementId,
-}) => {
-  const [activeTab, setActiveTab] = useState<'propiedades' | 'estilos'>('propiedades');
-  const [overrideMode, setOverrideMode] = useState<'device' | 'global'>('device');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+interface RightInspectorProps {
+  selectedEl: HTMLElement | null;
+  fields: EditableField[];
+  content: SiteContent;
+  actions: InspectorActions;
+}
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 2500);
-  };
+const KIND_TITLE: Record<EditableField['kind'], string> = {
+  text: 'Texto',
+  image: 'Foto',
+  'color-bg': 'Color de fondo',
+  'color-text': 'Color del texto',
+  link: 'Enlace',
+};
 
-  const handleBoxModelChange = (field: keyof BoxModelValues, val: string) => {
-    onUpdateHeroContent({
-      boxModel: {
-        ...heroContent.boxModel,
-        [field]: val,
-      },
-    });
-  };
-
-  const handleTextAlign = (align: 'left' | 'center' | 'right' | 'justify') => {
-    onUpdateHeroContent({
-      boxModel: {
-        ...heroContent.boxModel,
-        textAlign: align,
-      },
-    });
-  };
-
+export const RightInspector: React.FC<RightInspectorProps> = ({ selectedEl, fields, content, actions }) => {
   return (
-    <div className="bg-[#161b28] p-3 rounded-xl border border-[#222C40] flex flex-col gap-3 shadow-md relative">
-      {/* Mini notification */}
-      {toastMessage && (
-        <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-50 bg-[#1a2234] border border-[#34435F] text-[#b2ccc6] text-[11px] px-3 py-1 rounded-full shadow-lg whitespace-nowrap">
-          {toastMessage}
-        </div>
-      )}
-
-      {/* Inspector Top Tabs */}
-      <div className="grid grid-cols-2 gap-1 bg-[#090e1a] p-1 rounded-lg border border-[#222C40]">
-        <button
-          type="button"
-          onClick={() => setActiveTab('propiedades')}
-          className={`py-1 px-2 text-center text-[11px] font-mono-code rounded transition-colors ${
-            activeTab === 'propiedades'
-              ? 'bg-[#1a2234] text-[#3694ef] font-semibold border border-[#34435F] shadow-sm'
-              : 'text-[#9EABC0] hover:text-[#dee2f3]'
-          }`}
-        >
-          Propiedades
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('estilos')}
-          className={`py-1 px-2 text-center text-[11px] font-mono-code rounded transition-colors ${
-            activeTab === 'estilos'
-              ? 'bg-[#1a2234] text-[#3694ef] font-semibold border border-[#34435F] shadow-sm'
-              : 'text-[#9EABC0] hover:text-[#dee2f3]'
-          }`}
-        >
-          Estilos Reutilizables
-        </button>
+    <div className="bg-[#161b28] border border-[#222C40] rounded-xl flex flex-col h-full overflow-hidden">
+      <div className="h-10 px-3 flex items-center border-b border-[#222C40]">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[#9EABC0]">Inspector</span>
+        {selectedEl && (
+          <span className="ml-2 font-mono-code text-[10px] text-[#606F87]">&lt;{selectedEl.tagName.toLowerCase()}&gt;</span>
+        )}
       </div>
-
-      {activeTab === 'propiedades' ? (
-        <>
-          {/* Reusable Style Badge & Actions */}
-          <div className="p-2.5 bg-[#090e1a] rounded-lg border border-[#222C40] flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] text-[#606F87] font-mono-code uppercase font-bold">
-                Estilo Asignado
-              </span>
-              <span className="text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-[#ea6949]/20 text-[#ffb4a2] border border-[#ea6949]/30 font-bold">
-                {heroContent.inUseCount} en uso
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5 text-[12px] text-[#dee2f3] font-semibold">
-              <span className="material-symbols-outlined text-[#ea6949] text-[16px]">
-                bookmark
-              </span>
-              <span className="truncate">{heroContent.styleName}</span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5 mt-1">
-              <button
-                type="button"
-                onClick={() => showToast('Desvinculado: Editando sólo este bloque')}
-                className="py-1 px-1.5 bg-[#1a2234] hover:bg-[#252a37] text-[#9EABC0] hover:text-[#dee2f3] text-[10px] font-mono-code rounded border border-[#252a37] transition-colors text-center"
-              >
-                Editar solo este
-              </button>
-              <button
-                type="button"
-                onClick={() => showToast(`¡Actualizado globalmente en ${heroContent.inUseCount} bloques!`)}
-                className="py-1 px-1.5 bg-[#ea6949]/20 hover:bg-[#ea6949]/30 text-[#ffb4a2] text-[10px] font-mono-code font-bold rounded border border-[#ea6949]/40 transition-colors text-center"
-              >
-                Actualizar global ({heroContent.inUseCount})
-              </button>
-            </div>
+      <div className="flex-1 overflow-y-auto">
+        {!selectedEl || fields.length === 0 ? (
+          <div className="p-4 text-[12px] text-[#9EABC0] leading-relaxed">
+            Haz clic en cualquier texto, foto o color de la página, o elígelo en Capas.
+            <br />
+            <br />
+            Cada cambio se guarda solo en la web oficial en cuanto sueltas el control — no hay botón de publicar.
           </div>
-
-          {/* Spacing & Box Model Diagram */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-mono-code text-[#9EABC0] uppercase font-bold">
-                Espaciado & Modelo de Caja
-              </span>
-              <span className="text-[10px] font-mono-code text-[#3694ef]">
-                Auto Layout
-              </span>
-            </div>
-
-            {/* Interactive Box Model */}
-            <div className="bg-[#090e1a] p-3 rounded-lg border border-[#222C40] flex flex-col items-center">
-              {/* Outer Margin Container */}
-              <div className="w-full bg-[#1a1f2c]/60 p-2 rounded border border-dashed border-[#34435F] text-center relative flex flex-col items-center">
-                <span className="absolute top-1 left-2 text-[9px] font-mono-code text-[#606F87] uppercase">
-                  Margen
-                </span>
-
-                {/* Margin Top */}
-                <input
-                  type="text"
-                  value={heroContent.boxModel.marginTop}
-                  onChange={(e) => handleBoxModelChange('marginTop', e.target.value)}
-                  className="w-12 text-center bg-[#090e1a] text-[#dee2f3] font-mono-code text-[10px] py-0.5 rounded mb-1 border border-[#222C40] focus:outline-none focus:border-[#3694ef]"
-                />
-
-                <div className="w-full flex items-center justify-between gap-1">
-                  {/* Margin Left */}
-                  <input
-                    type="text"
-                    value={heroContent.boxModel.marginLeft}
-                    onChange={(e) => handleBoxModelChange('marginLeft', e.target.value)}
-                    className="w-10 text-center bg-[#090e1a] text-[#9EABC0] font-mono-code text-[10px] py-0.5 rounded border border-[#222C40] focus:outline-none focus:border-[#3694ef]"
-                  />
-
-                  {/* Nested Padding Container */}
-                  <div className="flex-1 bg-[#161b28] p-2 rounded border border-[#34435F] relative flex flex-col items-center my-0.5">
-                    <span className="absolute top-1 left-2 text-[9px] font-mono-code text-[#3694ef] uppercase">
-                      Padding
-                    </span>
-
-                    {/* Padding Top */}
-                    <input
-                      type="text"
-                      value={heroContent.boxModel.paddingTop}
-                      onChange={(e) => handleBoxModelChange('paddingTop', e.target.value)}
-                      className="w-12 text-center bg-[#1a2234] text-[#3694ef] font-mono-code text-[10px] py-0.5 rounded mb-1 border border-[#252a37] focus:outline-none"
-                    />
-
-                    <div className="w-full flex items-center justify-between gap-1">
-                      {/* Padding Left */}
-                      <input
-                        type="text"
-                        value={heroContent.boxModel.paddingLeft}
-                        onChange={(e) => handleBoxModelChange('paddingLeft', e.target.value)}
-                        className="w-10 text-center bg-[#1a2234] text-[#3694ef] font-mono-code text-[10px] py-0.5 rounded border border-[#252a37] focus:outline-none"
-                      />
-
-                      {/* Content Core */}
-                      <div className="px-2.5 py-1.5 bg-[#1a2234] rounded border border-[#3694ef]/40 shadow-inner text-center">
-                        <span className="text-[10px] font-mono-code text-[#F7F9FC] font-bold">
-                          720 × 128
-                        </span>
-                      </div>
-
-                      {/* Padding Right */}
-                      <input
-                        type="text"
-                        value={heroContent.boxModel.paddingRight}
-                        onChange={(e) => handleBoxModelChange('paddingRight', e.target.value)}
-                        className="w-10 text-center bg-[#1a2234] text-[#3694ef] font-mono-code text-[10px] py-0.5 rounded border border-[#252a37] focus:outline-none"
-                      />
-                    </div>
-
-                    {/* Padding Bottom */}
-                    <input
-                      type="text"
-                      value={heroContent.boxModel.paddingBottom}
-                      onChange={(e) => handleBoxModelChange('paddingBottom', e.target.value)}
-                      className="w-12 text-center bg-[#1a2234] text-[#3694ef] font-mono-code text-[10px] py-0.5 rounded mt-1 border border-[#252a37] focus:outline-none"
-                    />
-                  </div>
-
-                  {/* Margin Right */}
-                  <input
-                    type="text"
-                    value={heroContent.boxModel.marginRight}
-                    onChange={(e) => handleBoxModelChange('marginRight', e.target.value)}
-                    className="w-10 text-center bg-[#090e1a] text-[#9EABC0] font-mono-code text-[10px] py-0.5 rounded border border-[#222C40] focus:outline-none focus:border-[#3694ef]"
-                  />
-                </div>
-
-                {/* Margin Bottom */}
-                <input
-                  type="text"
-                  value={heroContent.boxModel.marginBottom}
-                  onChange={(e) => handleBoxModelChange('marginBottom', e.target.value)}
-                  className="w-12 text-center bg-[#090e1a] text-[#dee2f3] font-mono-code text-[10px] py-0.5 rounded mt-1 border border-[#222C40] focus:outline-none focus:border-[#3694ef]"
-                />
-              </div>
-
-              {/* Dimensions */}
-              <div className="grid grid-cols-2 gap-2 w-full mt-2">
-                <div className="flex items-center justify-between bg-[#1a2234] px-2 py-1 rounded border border-[#252a37]">
-                  <span className="text-[10px] font-mono-code text-[#606F87]">Ancho</span>
-                  <span className="font-mono-code text-[11px] text-[#dee2f3] font-medium">Máx 760px</span>
-                </div>
-                <div className="flex items-center justify-between bg-[#1a2234] px-2 py-1 rounded border border-[#252a37]">
-                  <span className="text-[10px] font-mono-code text-[#606F87]">Alto</span>
-                  <span className="font-mono-code text-[11px] text-[#dee2f3] font-medium">Auto (128px)</span>
-                </div>
-              </div>
-
-              {/* Text Alignment */}
-              <div className="flex items-center justify-between w-full mt-2 p-1 bg-[#161b28] rounded border border-[#222C40]">
-                <span className="text-[10px] font-mono-code text-[#9EABC0] pl-1">Alineación</span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => handleTextAlign('left')}
-                    className={`p-1 rounded transition-colors ${
-                      heroContent.boxModel.textAlign === 'left'
-                        ? 'bg-[#1a2234] text-[#3694ef] shadow-sm'
-                        : 'text-[#9EABC0] hover:text-[#dee2f3]'
-                    }`}
-                    title="Izquierda"
-                  >
-                    <span className="material-symbols-outlined text-[14px]">format_align_left</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleTextAlign('center')}
-                    className={`p-1 rounded transition-colors ${
-                      heroContent.boxModel.textAlign === 'center'
-                        ? 'bg-[#1a2234] text-[#3694ef] shadow-sm'
-                        : 'text-[#9EABC0] hover:text-[#dee2f3]'
-                    }`}
-                    title="Centro"
-                  >
-                    <span className="material-symbols-outlined text-[14px]">format_align_center</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleTextAlign('right')}
-                    className={`p-1 rounded transition-colors ${
-                      heroContent.boxModel.textAlign === 'right'
-                        ? 'bg-[#1a2234] text-[#3694ef] shadow-sm'
-                        : 'text-[#9EABC0] hover:text-[#dee2f3]'
-                    }`}
-                    title="Derecha"
-                  >
-                    <span className="material-symbols-outlined text-[14px]">format_align_right</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleTextAlign('justify')}
-                    className={`p-1 rounded transition-colors ${
-                      heroContent.boxModel.textAlign === 'justify'
-                        ? 'bg-[#1a2234] text-[#3694ef] shadow-sm'
-                        : 'text-[#9EABC0] hover:text-[#dee2f3]'
-                    }`}
-                    title="Justificado"
-                  >
-                    <span className="material-symbols-outlined text-[14px]">format_align_justify</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Advanced Responsive Controls */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-mono-code text-[#9EABC0] uppercase font-bold">
-                Ajustes Responsive
-              </span>
-              <span className="text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-[#3694ef]/15 text-[#3694ef] border border-[#3694ef]/30 font-bold">
-                Override Activo: Escritorio
-              </span>
-            </div>
-
-            <div className="bg-[#090e1a] p-2.5 rounded-lg border border-[#222C40] flex flex-col gap-1.5">
-              {/* Global vs Device toggle */}
-              <div className="flex items-center justify-between p-1 rounded bg-[#161b28] border border-[#222C40]">
-                <span className="text-[10px] font-mono-code text-[#9EABC0]">Modo propiedad:</span>
-                <div className="flex items-center gap-1 text-[10px] font-mono-code">
-                  <button
-                    type="button"
-                    onClick={() => setOverrideMode('global')}
-                    className={`px-1.5 py-0.5 rounded transition-colors ${
-                      overrideMode === 'global' ? 'text-[#dee2f3] font-bold bg-[#252a37]' : 'text-[#606F87]'
-                    }`}
-                  >
-                    🔘 Global
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setOverrideMode('device')}
-                    className={`px-1.5 py-0.5 rounded transition-colors ${
-                      overrideMode === 'device' ? 'text-[#3694ef] font-bold bg-[#3694ef]/20 border border-[#3694ef]/40' : 'text-[#606F87]'
-                    }`}
-                  >
-                    🔵 Este dispositivo
-                  </button>
-                </div>
-              </div>
-
-              {/* Font Size Adjuster */}
-              <div className="flex items-center justify-between py-1">
-                <span className="text-[12px] text-[#dee2f3]">Tamaño de Fuente</span>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-mono-code text-[12px] text-[#3694ef] font-bold">
-                    {heroContent.fontSizePc}px
-                  </span>
-                  <span className="text-[10px] font-mono-code text-[#606F87]">
-                    · T: {heroContent.fontSizeTablet}px · M: {heroContent.fontSizeMobile}px
-                  </span>
-                </div>
-              </div>
-
-              {/* Slider for Font Size */}
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono-code text-[#606F87]">32</span>
-                <input
-                  type="range"
-                  min="32"
-                  max="64"
-                  value={heroContent.fontSizePc}
-                  onChange={(e) => onUpdateHeroContent({ fontSizePc: Number(e.target.value) })}
-                  className="w-full accent-[#3694ef] cursor-pointer h-1.5 bg-[#1a1f2c] rounded-lg"
-                />
-                <span className="text-[10px] font-mono-code text-[#606F87]">64</span>
-              </div>
-
-              {/* Device Visibility Chips */}
-              <div className="flex items-center justify-between py-1 mt-1 border-t border-[#1a1f2c]">
-                <span className="text-[11px] text-[#dee2f3]">Visibilidad</span>
-                <div className="flex items-center gap-1 text-[10px] font-mono-code">
-                  <span className="px-1.5 py-0.5 rounded bg-[#10B981]/20 text-[#10B981] font-bold border border-[#10B981]/30">
-                    PC: Sí
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded bg-[#10B981]/20 text-[#10B981] font-bold border border-[#10B981]/30">
-                    Tab: Sí
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded bg-[#10B981]/20 text-[#10B981] font-bold border border-[#10B981]/30">
-                    Móv: Sí
-                  </span>
-                </div>
-              </div>
-
-              {/* Mobile Behavior */}
-              <div className="flex items-center justify-between py-1">
-                <span className="text-[11px] text-[#dee2f3]">Comportamiento en Móvil</span>
-                <span className="text-[10px] font-mono-code px-2 py-0.5 rounded bg-[#1a2234] text-[#dee2f3] border border-[#252a37]">
-                  2 Cols ➔ 1 Columna
+        ) : (
+          fields.map((f) => (
+            <section key={f.key} className="border-b border-[#222C40] p-3 space-y-2.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="text-[12px] font-semibold text-[#dee2f3]">{KIND_TITLE[f.kind]}</h3>
+                <span className="font-mono-code text-[10px] text-[#606F87] truncate" title={f.id}>
+                  {f.id}
                 </span>
               </div>
-            </div>
-          </div>
-        </>
-      ) : (
-        /* Tab 2: Reusable Brand Styles */
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-mono-code text-[#9EABC0] uppercase font-bold">
-              Biblioteca de Marca
-            </span>
-            <button
-              type="button"
-              onClick={() => showToast('Nuevo estilo creado en tokens')}
-              className="text-[10px] font-mono-code text-[#ffb4a2] hover:underline"
-            >
-              + Guardar nuevo
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 gap-1.5">
-            {/* Style 1: Typography */}
-            <div
-              onClick={() => showToast('Estilo H2 Subtítulo aplicado')}
-              className="p-2 rounded-lg bg-[#090e1a] hover:bg-[#1a2234] border border-[#222C40] flex items-center justify-between cursor-pointer transition-colors"
-            >
-              <div className="flex items-center gap-2">
-                <span className="font-mono-code text-[12px] font-bold text-[#ea6949]">Aa</span>
-                <div className="flex flex-col">
-                  <span className="text-[11px] text-[#dee2f3] font-medium">H2 Subtítulo Sección</span>
-                  <span className="text-[10px] font-mono-code text-[#606F87]">Space Grotesk 28px</span>
-                </div>
-              </div>
-              <span className="material-symbols-outlined text-[15px] text-[#606F87]">navigate_next</span>
-            </div>
-
-            {/* Style 2: Button Primary */}
-            <div
-              onClick={() => showToast('Estilo Botón Principal aplicado')}
-              className="p-2 rounded-lg bg-[#090e1a] hover:bg-[#1a2234] border border-[#222C40] flex items-center justify-between cursor-pointer transition-colors"
-            >
-              <div className="flex items-center gap-2">
-                <span className="w-3.5 h-3.5 rounded bg-[#ea6949] shadow-sm"></span>
-                <div className="flex flex-col">
-                  <span className="text-[11px] text-[#dee2f3] font-medium">Botón Principal Terracota</span>
-                  <span className="text-[10px] font-mono-code text-[#606F87]">#E26343 · Hover Lift</span>
-                </div>
-              </div>
-              <span className="material-symbols-outlined text-[15px] text-[#606F87]">navigate_next</span>
-            </div>
-
-            {/* Style 3: Button Secondary */}
-            <div
-              onClick={() => showToast('Estilo Botón Secundario aplicado')}
-              className="p-2 rounded-lg bg-[#090e1a] hover:bg-[#1a2234] border border-[#222C40] flex items-center justify-between cursor-pointer transition-colors"
-            >
-              <div className="flex items-center gap-2">
-                <span className="w-3.5 h-3.5 rounded bg-[#17233F] border border-[#34435F]"></span>
-                <div className="flex flex-col">
-                  <span className="text-[11px] text-[#dee2f3] font-medium">Botón Secundario Azul Noche</span>
-                  <span className="text-[10px] font-mono-code text-[#606F87]">#17233F · Flat</span>
-                </div>
-              </div>
-              <span className="material-symbols-outlined text-[15px] text-[#606F87]">navigate_next</span>
-            </div>
-          </div>
-        </div>
-      )}
+              {f.kind === 'text' && <TextEditor key={f.key} el={selectedEl} id={f.id} actions={actions} />}
+              {f.kind === 'image' && (
+                <ImageEditor
+                  key={f.key}
+                  img={selectedEl as HTMLImageElement}
+                  slot={f.id}
+                  hasOverride={!!content.images[f.id]}
+                  view={content.imageView[f.id]}
+                  actions={actions}
+                />
+              )}
+              {(f.kind === 'color-bg' || f.kind === 'color-text') && (
+                <ColorEditor key={f.key} el={selectedEl} id={f.id} kind={f.kind} actions={actions} />
+              )}
+              {f.kind === 'link' && (
+                <LinkEditor
+                  key={f.key}
+                  a={(selectedEl.closest('a[data-link-id]') as HTMLAnchorElement) || (selectedEl as HTMLAnchorElement)}
+                  id={f.id}
+                  hidden={!!content.links[f.id]?.hidden}
+                  actions={actions}
+                />
+              )}
+            </section>
+          ))
+        )}
+      </div>
     </div>
   );
 };
+
+// Quita del HTML lo que el propio editor pone en los elementos (marcas de
+// hover/selección, contenteditable) para no guardarlo en la web.
+function cleanHtml(html: string): string {
+  return html.replace(/\s(?:data-ve-(?:hover|selected)(?:="")?|contenteditable="(?:true|false)")/g, '');
+}
+
+const TextEditor: React.FC<{ el: HTMLElement; id: string; actions: InspectorActions }> = ({ el, id, actions }) => {
+  const [html, setHtml] = useState(() => cleanHtml(el.innerHTML));
+  const saved = useRef(html);
+  const actionsRef = useRef(actions);
+  actionsRef.current = actions;
+
+  const commit = () => {
+    const now = cleanHtml(el.innerHTML);
+    if (now === saved.current) return;
+    saved.current = now;
+    actionsRef.current.saveText(id, now, el);
+  };
+
+  // Edición directa sobre la página, como en el admin: el elemento se vuelve
+  // editable mientras está seleccionado y se guarda al salir de él.
+  useEffect(() => {
+    el.setAttribute('contenteditable', 'true');
+    const onInput = () => setHtml(cleanHtml(el.innerHTML));
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') el.blur();
+    };
+    el.addEventListener('input', onInput);
+    el.addEventListener('blur', commit);
+    el.addEventListener('keydown', onKey);
+    return () => {
+      el.removeEventListener('input', onInput);
+      el.removeEventListener('blur', commit);
+      el.removeEventListener('keydown', onKey);
+      el.removeAttribute('contenteditable');
+      commit();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [el, id]);
+
+  return (
+    <>
+      <textarea
+        value={html}
+        rows={Math.min(10, Math.max(3, Math.ceil(html.length / 34)))}
+        onChange={(e) => {
+          el.innerHTML = e.target.value;
+          setHtml(e.target.value);
+        }}
+        onBlur={commit}
+        className="w-full bg-[#090e1a] border border-[#222C40] rounded px-2.5 py-2 text-[12px] leading-relaxed text-[#dee2f3] focus:outline-none focus:border-[#3694ef] resize-y"
+      />
+      <p className="text-[10px] text-[#606F87] leading-snug">
+        También puedes escribir directamente sobre la página. Admite etiquetas simples (&lt;br&gt;, &lt;em&gt;,
+        &lt;strong&gt;).
+      </p>
+    </>
+  );
+};
+
+const ColorEditor: React.FC<{
+  el: HTMLElement;
+  id: string;
+  kind: 'color-bg' | 'color-text';
+  actions: InspectorActions;
+}> = ({ el, id, kind, actions }) => {
+  const [value, setValue] = useState(() => currentColor(el, kind));
+  const saved = useRef(value);
+  const commit = (v: string) => {
+    setValue(v);
+    actions.previewColor(id, v);
+    if (v.toLowerCase() === saved.current.toLowerCase()) return;
+    saved.current = v;
+    actions.saveColor(id, v);
+  };
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <ColorInput
+          value={value}
+          onInput={(v) => {
+            setValue(v);
+            actions.previewColor(id, v);
+          }}
+          onCommit={commit}
+        />
+        <span className="font-mono-code text-[12px] text-[#dee2f3] uppercase">{value}</span>
+      </div>
+      <BrandSwatches onPick={commit} />
+    </>
+  );
+};
+
+const LinkEditor: React.FC<{ a: HTMLAnchorElement; id: string; hidden: boolean; actions: InspectorActions }> = ({
+  a,
+  id,
+  hidden,
+  actions,
+}) => {
+  const [url, setUrl] = useState(() => a.getAttribute('href') || '');
+  const saved = useRef(url);
+  const commit = () => {
+    const v = url.trim();
+    if (!v || v === saved.current) return;
+    saved.current = v;
+    a.setAttribute('href', v);
+    actions.saveLink(id, { url: v });
+  };
+  return (
+    <>
+      <input
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && commit()}
+        placeholder="https://…"
+        className="w-full bg-[#090e1a] border border-[#222C40] rounded px-2.5 py-1.5 text-[12px] text-[#dee2f3] font-mono-code focus:outline-none focus:border-[#3694ef]"
+      />
+      <label className="flex items-center gap-2 text-[12px] text-[#c3cad8] cursor-pointer">
+        <input
+          type="checkbox"
+          checked={hidden}
+          onChange={(e) => {
+            a.style.display = e.target.checked ? 'none' : '';
+            actions.saveLink(id, { hidden: e.target.checked });
+          }}
+        />
+        Ocultar este enlace en la web
+      </label>
+    </>
+  );
+};
+
+const ImageEditor: React.FC<{
+  img: HTMLImageElement;
+  slot: string;
+  hasOverride: boolean;
+  view?: ImageView;
+  actions: InspectorActions;
+}> = ({ img, slot, hasOverride, view, actions }) => {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [src, setSrc] = useState(img.currentSrc || img.src);
+  const [v, setV] = useState<ImageView>(view || { s: 1, x: 0, y: 0 });
+  const canReframe = hasClippingAncestor(img);
+  const timer = useRef<number | undefined>(undefined);
+
+  const rect = img.getBoundingClientRect();
+  const recW = Math.round(rect.width * 2);
+  const recH = Math.round(rect.height * 2);
+
+  const changeView = (patch: Partial<ImageView>) => {
+    const next = { ...v, ...patch };
+    setV(next);
+    applyView(img, next);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => actions.saveImageView(slot, next), 700);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  return (
+    <>
+      <div className="rounded-lg overflow-hidden bg-[#090e1a] border border-[#222C40] aspect-video flex items-center justify-center">
+        {src ? <img src={src} alt="" className="max-w-full max-h-full object-contain" /> : null}
+      </div>
+      <div className="text-[10px] text-[#606F87] font-mono-code">
+        Actual {img.naturalWidth}×{img.naturalHeight}px · recomendado ≥ {recW}×{recH}px
+      </div>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => fileRef.current?.click()}
+          className="flex-1 px-3 py-1.5 bg-[#ea6949] hover:bg-[#d85838] disabled:opacity-50 text-white text-[12px] font-medium rounded flex items-center justify-center gap-1.5"
+        >
+          <span className="material-symbols-outlined text-[16px]">{busy ? 'progress_activity' : 'upload'}</span>
+          {busy ? 'Subiendo…' : 'Cambiar foto'}
+        </button>
+        {hasOverride && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (confirm('¿Volver a la foto original de la web? La foto subida se borrará.')) actions.restoreImage(slot);
+            }}
+            className="px-3 py-1.5 bg-[#252a37] hover:bg-[#303542] text-[#dee2f3] text-[12px] rounded border border-[#34435F]"
+            title="Quitar la foto subida y volver a la original"
+          >
+            Original
+          </button>
+        )}
+      </div>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (!file) return;
+          setBusy(true);
+          try {
+            await actions.uploadImage(slot, file, img);
+            setSrc(img.src);
+            setV({ s: 1, x: 0, y: 0 });
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+      {canReframe ? (
+        <div className="space-y-1.5 pt-1">
+          <div className="text-[11px] text-[#9EABC0] font-semibold">Encuadre</div>
+          <Slider label="Zoom" min={1} max={3} step={0.05} value={v.s} onChange={(s) => changeView({ s })} />
+          <Slider label="Horizontal" min={-60} max={60} step={1} value={v.x} onChange={(x) => changeView({ x })} />
+          <Slider label="Vertical" min={-60} max={60} step={1} value={v.y} onChange={(y) => changeView({ y })} />
+          <button
+            type="button"
+            onClick={() => changeView({ s: 1, x: 0, y: 0 })}
+            className="text-[11px] text-[#3694ef] hover:underline"
+          >
+            Restablecer encuadre
+          </button>
+        </div>
+      ) : (
+        <p className="text-[10px] text-[#606F87]">Esta foto no está dentro de un hueco recortable, así que no admite zoom.</p>
+      )}
+    </>
+  );
+};
+
+const Slider: React.FC<{
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  onChange: (v: number) => void;
+}> = ({ label, min, max, step, value, onChange }) => (
+  <label className="flex items-center gap-2 text-[11px] text-[#c3cad8]">
+    <span className="w-16 shrink-0">{label}</span>
+    <input
+      type="range"
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      onChange={(e) => onChange(Number(e.target.value))}
+      className="flex-1 accent-[#ea6949]"
+    />
+    <span className="w-9 text-right font-mono-code text-[10px] text-[#606F87]">{value}</span>
+  </label>
+);

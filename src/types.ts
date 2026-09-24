@@ -1,93 +1,46 @@
-export type ViewportMode = '1440px' | '768px' | '375px';
+export type ViewportMode = 'desktop' | 'tablet' | 'mobile';
 
-export type ActiveScreen = 
-  | 'contacto'
-  | 'inicio'
-  | 'bendito-lab'
-  | 'dilo-bonito'
-  | 'colaboradores'
-  | 'newsletter-empresas'
-  | 'newsletter-eventos'
-  | 'newsletter-club-bendito'
-  | 'newsletter-campana-verano'
-  | 'biblioteca'
-  | 'productos'
-  | 'configuracion';
+// Pantalla activa: una página de la web (por su archivo .html) o una de las
+// vistas auxiliares del editor.
+export type ActiveScreen =
+  | { kind: 'page'; archivo: string }
+  | { kind: 'biblioteca' }
+  | { kind: 'productos' };
 
-export interface PageSection {
+export interface SitePage {
+  archivo: string;
+  nombre: string;
+  color: string;
+  grupo?: string;
+}
+
+export type FieldKind = 'text' | 'image' | 'color-bg' | 'color-text' | 'link';
+
+// Un campo editable encontrado en el DOM de la página real. Los ids son los
+// mismos atributos que lee js/bl-images.js en la web:
+//   text        → data-edit            (content.texts)
+//   image       → img[data-slot]       (sitio_imagenes)
+//   color-bg    → data-color-bg        (content.colors)
+//   color-text  → data-color-text      (content.colors)
+//   link        → a[data-link-id]      (content.links)
+export interface EditableField {
+  key: string; // kind + ':' + id, único dentro de la página
+  kind: FieldKind;
   id: string;
-  name: string;
-  visible: boolean;
-  locked?: boolean;
+  label: string;
+  elIndex: number; // índice del elemento en la lista `elements` del lienzo
 }
 
-export interface BoxModelValues {
-  marginTop: string;
-  marginRight: string;
-  marginBottom: string;
-  marginLeft: string;
-  paddingTop: string;
-  paddingRight: string;
-  paddingBottom: string;
-  paddingLeft: string;
-  width: string;
-  height: string;
-  textAlign: 'left' | 'center' | 'right' | 'justify';
-}
-
-export interface HistoryEntry {
+export interface SaveLogEntry {
   id: string;
   title: string;
-  timestamp: string;
-  author?: string;
-  isCurrent?: boolean;
-  changes?: Record<string, any>;
+  at: Date;
+  ok: boolean;
+  error?: string;
 }
 
-export interface PreflightItem {
-  id: string;
-  title: string;
-  description?: string;
-  status: 'pass' | 'warning' | 'error';
-  fixLabel?: string;
-}
-
-export interface MediaAsset {
-  id: string;
-  title: string;
-  category: 'Merch' | 'Packaging' | 'Eventos' | 'Branding';
-  dimensions: string;
-  size: string;
-  url: string;
-  alt: string;
-  updatedAt: string;
-}
-
-export interface ProductItem {
-  id: string;
-  title: string;
-  subtitle: string;
-  category: string;
-  price: string;
-  minOrder: string;
-  tag: string;
-  image: string;
-  badgeColor: string;
-}
-
-export interface EditableHeroContent {
-  eyebrow: string;
-  titlePart1: string;
-  highlightText: string;
-  titlePart2: string;
-  subtitle: string;
-  ctaPrimaryText: string;
-  ctaSecondaryText: string;
-  showGuides: boolean;
-  boxModel: BoxModelValues;
-  fontSizePc: number;
-  fontSizeTablet: number;
-  fontSizeMobile: number;
-  styleName: string;
-  inUseCount: number;
-}
+export type SaveState =
+  | { kind: 'idle' }
+  | { kind: 'saving' }
+  | { kind: 'ok'; at: Date }
+  | { kind: 'error'; msg: string };
