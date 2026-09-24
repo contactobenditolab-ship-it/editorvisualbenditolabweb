@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { EditableField } from '../types';
 import { ImageView, SiteContent } from '../lib/api';
-import { applyView, currentColor, hasClippingAncestor } from '../lib/pageDom';
+import { SITE_FONTS, applyView, currentColor, fontStack, hasClippingAncestor } from '../lib/pageDom';
 import { BrandSwatches, ColorInput } from './ColorInput';
 
 export interface InspectorActions {
   saveText: (id: string, html: string, el: HTMLElement) => void;
+  saveTextFont: (id: string, font: string, el: HTMLElement) => void;
   previewColor: (id: string, value: string) => void;
   saveColor: (id: string, value: string) => void;
   saveLink: (id: string, patch: { url?: string; hidden?: boolean }) => void;
@@ -57,7 +58,12 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ selectedEl, fiel
                   {f.id}
                 </span>
               </div>
-              {f.kind === 'text' && <TextEditor key={f.key} el={selectedEl} id={f.id} actions={actions} />}
+              {f.kind === 'text' && (
+                <>
+                  <TextEditor key={f.key} el={selectedEl} id={f.id} actions={actions} />
+                  <FontPicker key={f.key + ':font'} el={selectedEl} id={f.id} content={content} actions={actions} />
+                </>
+              )}
               {f.kind === 'image' && (
                 <ImageEditor
                   key={f.key}
@@ -154,6 +160,34 @@ const TextEditor: React.FC<{ el: HTMLElement; id: string; actions: InspectorActi
         &lt;strong&gt;).
       </p>
     </>
+  );
+};
+
+const FontPicker: React.FC<{ el: HTMLElement; id: string; content: SiteContent; actions: InspectorActions }> = ({
+  el,
+  id,
+  content,
+  actions,
+}) => {
+  const value = content.textFonts[id] || '';
+  const options = [...SITE_FONTS, ...content.fonts.map((f) => ({ label: f.name, value: fontStack(f.name) }))];
+  return (
+    <label className="block space-y-1">
+      <span className="text-[11px] text-[#9EABC0]">Tipografía</span>
+      <select
+        value={value}
+        onChange={(e) => actions.saveTextFont(id, e.target.value, el)}
+        className="w-full bg-[#090e1a] border border-[#222C40] rounded px-2 py-1.5 text-[12px] text-[#dee2f3]"
+      >
+        <option value="">La de la página</option>
+        {options.map((o) => (
+          <option key={o.value} value={o.value} style={{ fontFamily: o.value }}>
+            {o.label}
+          </option>
+        ))}
+        {value && !options.some((o) => o.value === value) && <option value={value}>{value} (ya no existe)</option>}
+      </select>
+    </label>
   );
 };
 

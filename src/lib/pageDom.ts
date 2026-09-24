@@ -2,7 +2,7 @@
 // Replican lo que hace js/bl-images.js en modo edición, pero dejando la UI
 // (capas, inspector) fuera de la página, en el propio editor.
 import { EditableField, FieldKind } from '../types';
-import { ImageView } from './api';
+import { ImageView, SiteFont } from './api';
 
 export interface PageScan {
   elements: HTMLElement[];
@@ -180,6 +180,28 @@ export function markHiddenSection(el: HTMLElement, hidden: boolean) {
     el.removeAttribute('data-ve-hidden');
   }
 }
+
+// @font-face de las tipografías subidas, en el documento que se pase (la
+// página del lienzo o el propio editor, para las vistas previas).
+export function injectFonts(doc: Document, fonts: SiteFont[]) {
+  let tag = doc.getElementById('ve-fonts');
+  if (!tag) {
+    tag = doc.createElement('style');
+    tag.id = 've-fonts';
+    doc.head.appendChild(tag);
+  }
+  tag.textContent = fonts
+    .map((f) => `@font-face{font-family:'${f.name}';src:url('${f.url}')${f.format ? ` format('${f.format}')` : ''};font-display:swap;}`)
+    .join('');
+}
+
+// Tipografías que ya carga la web en todas las páginas.
+export const SITE_FONTS: { label: string; value: string }[] = [
+  { label: 'Helvetica World (títulos)', value: "'Helvetica World','Helvetica Neue',Helvetica,Arial,sans-serif" },
+  { label: 'Inter (texto)', value: "'Inter',sans-serif" },
+];
+
+export const fontStack = (name: string) => `'${name}',sans-serif`;
 
 export function injectEditorStyles(doc: Document) {
   if (doc.getElementById('ve-editor-css')) return;
