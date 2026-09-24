@@ -4,7 +4,7 @@ import { ColorInput } from './ColorInput';
 
 interface LeftPanelProps {
   fields: EditableField[];
-  rootVars: { name: string; value: string }[];
+  rootVars: { name: string; value: string; original: string }[];
   selectedElIndex: number | null;
   saveLog: SaveLogEntry[];
   onSelectField: (f: EditableField) => void;
@@ -122,7 +122,21 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                 onCommit={(val) => onRootVarCommit(v.name, val)}
                 className="w-7 h-7 rounded border-0 bg-transparent cursor-pointer shrink-0"
               />
-              <span className="font-mono-code text-[12px] text-[#dee2f3]">--{v.name}</span>
+              <span className="font-mono-code text-[12px] text-[#dee2f3] flex-1">--{v.name}</span>
+              {v.value.toLowerCase() !== v.original.toLowerCase() && (
+                <button
+                  type="button"
+                  title={'Volver al original ' + v.original}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onRootVarInput(v.name, v.original);
+                    onRootVarCommit(v.name, v.original);
+                  }}
+                  className="text-[#606F87] hover:text-[#dee2f3]"
+                >
+                  <span className="material-symbols-outlined text-[16px]">restart_alt</span>
+                </button>
+              )}
             </label>
           ))}
         </div>

@@ -154,3 +154,58 @@ export async function resizeImageToDataUrl(file: File, maxDim = 1600, quality = 
     bitmap.close?.();
   }
 }
+
+// ── GitHub (api/github-publish) ─────────────────────────────────────────
+// Solo puede leer/escribir las páginas de la lista blanca del servidor
+// (portada.html, dilo-bonito.html…). Cada escritura es un commit en main de
+// bendito-lab-canva, así que Vercel redespliega la web (~30 s).
+function b64ToUtf8(b64: string): string {
+  const bin = atob(b64.replace(/\n/g, ''));
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+}
+function utf8ToB64(s: string): string {
+  const bytes = new TextEncoder().encode(s);
+  let bin = '';
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin);
+}
+
+export async function ghGetFile(path: string): Promise<{ text: string; sha: string }> {
+  const d = await post<{ content: string; sha: string }>('/api/github-publish', { op: 'get', path });
+  return { text: b64ToUtf8(d.content), sha: d.sha };
+}
+
+export const ghPutFile = (path: string, text: string, message: string, sha: string) =>
+  post('/api/github-publish', { op: 'put', path, content: utf8ToB64(text), message, sha });
+
+// ── Supabase (api/db) ───────────────────────────────────────────────────
+async function dbGet<T>(params: Record<string, string>): Promise<T> {
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const r = await fetch('/api/db?' + new URLSearchParams(params), { headers });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) {
+    setToken(null);
+    throw new AuthError('La sesión ha caducado, vuelve a entrar');
+  }
+  if (!r.ok || d.error) throw new Error(d.error || `Error ${r.status}`);
+  return d.data as T;
+}
+
+export interface PrecioPortal {
+  id: string;
+  seccion: string;
+  nombre: string;
+  precio: string;
+  tipo: 'fijo' | 'desde' | 'consultar';
+  visible: boolean;
+  orden: number;
+}
+
+export const fetchPreciosPortal = () => dbGet<PrecioPortal[]>({ tabla: 'precios_portal' });
+export const savePrecioPortal = (p: PrecioPortal) => post('/api/db', { accion: 'guardarPrecio', datos: p });
+export const deletePrecioPortal = (id: string) => post('/api/db', { accion: 'eliminarPrecio', id });
+
+export const fetchCalcPrecios = () => dbGet<Record<string, string>>({ tabla: 'calc_precios' });
+export const saveCalcPrecios = (datos: Record<string, string>) => post('/api/db', { accion: 'guardarCalcPrecios', datos });

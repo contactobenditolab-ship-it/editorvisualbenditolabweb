@@ -8,6 +8,13 @@ interface SidebarProps {
   onLogout: () => void;
 }
 
+const TOOLS: { kind: 'carrusel' | 'precios' | 'banners' | 'ajustes'; icon: string; label: string }[] = [
+  { kind: 'carrusel', icon: 'view_carousel', label: 'Carrusel de portada' },
+  { kind: 'precios', icon: 'euro', label: 'Precios y calculadora' },
+  { kind: 'banners', icon: 'wallpaper', label: 'Banners' },
+  { kind: 'ajustes', icon: 'settings', label: 'Ajustes' },
+];
+
 export const Sidebar: React.FC<SidebarProps> = ({ activeScreen, onSelectScreen, onLogout }) => {
   const isPage = (archivo: string) => activeScreen.kind === 'page' && activeScreen.archivo === archivo;
   const itemCls = (active: boolean) =>
@@ -57,6 +64,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeScreen, onSelectScreen, 
           );
         })}
 
+        <div className="px-2 pt-4 pb-1 text-[10px] text-[#9EABC0] uppercase tracking-wider font-bold">Herramientas</div>
+        {TOOLS.map((t) => (
+          <button key={t.kind} type="button" onClick={() => onSelectScreen({ kind: t.kind })} className={itemCls(activeScreen.kind === t.kind)}>
+            <span className="material-symbols-outlined text-[16px]">{t.icon}</span>
+            <span>{t.label}</span>
+          </button>
+        ))}
+
         <div className="px-2 pt-4 pb-1 text-[10px] text-[#9EABC0] uppercase tracking-wider font-bold">Recursos</div>
         <button
           type="button"
@@ -77,10 +92,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeScreen, onSelectScreen, 
       </nav>
 
       <div className="p-2 border-t border-[#222C40] space-y-0.5 shrink-0">
-        <a href="/admin.html" target="_blank" rel="noreferrer" className={itemCls(false)}>
-          <span className="material-symbols-outlined text-[16px]">tune</span>
-          <span>Panel avanzado (calculadora…)</span>
-        </a>
         <button type="button" onClick={onLogout} className={itemCls(false)}>
           <span className="material-symbols-outlined text-[16px]">logout</span>
           <span>Cerrar sesión</span>

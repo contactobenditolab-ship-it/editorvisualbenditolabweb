@@ -8,6 +8,14 @@ Todo lo que edita es lo de la web oficial. No hay datos propios ni backend propi
 - Lo editable se detecta en el HTML con los mismos atributos que usa `js/bl-images.js`: `data-edit` (textos), `img[data-slot]` (fotos), `data-color-bg` / `data-color-text` (colores), `a[data-link-id]` (enlaces) y las variables de color de `:root` (paleta).
 - Se guarda con los mismos endpoints que el admin: `/api/save-text`, `/api/save-color`, `/api/upload-image`, `/api/delete-image`, `/api/save-image-view`. El login usa la misma contraseña (`/api/auth`).
 
+## Qué más hace (lo que antes estaba en el panel avanzado del admin)
+
+- **Carrusel de portada**: añadir, quitar y reordenar fotos. Cambia el HTML de `portada.html` con un commit vía `/api/github-publish`, igual que el admin, pero conservando los `data-slot` para que las fotos subidas sigan en su hueco.
+- **Precios y calculadora**: tablas `precios_portal` y `calc_precios` de Supabase, vía `/api/db`.
+- **Banners**: generador de HTML de banner (foto, texto y botón) para pegar en una página. La lista vive en el navegador.
+- **Paleta**: variables de color de `:root`, con vuelta al valor original.
+- **Ajustes**: tipografías y cómo está montada la web.
+
 ## Cómo llega a la web oficial
 
 El editor pide `/api/*`, las páginas `*.html` y sus assets a www.benditolab.com a través de un proxy en su mismo dominio:
