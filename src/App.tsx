@@ -29,7 +29,7 @@ import {
 
 const SCREEN_TITLES: Record<string, string> = {
   biblioteca: 'Fotos subidas',
-  productos: 'Catálogo',
+  productos: 'Artículos del catálogo',
   carrusel: 'Carrusel de portada',
   precios: 'Precios y calculadora',
   banners: 'Banners',
