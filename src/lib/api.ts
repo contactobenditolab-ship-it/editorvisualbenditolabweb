@@ -17,7 +17,15 @@ export interface SiteContent {
   colors: Record<string, string>;
   texts: Record<string, string>;
   links: Record<string, { url?: string; hidden?: boolean }>;
+  fonts: SiteFont[];
+  textFonts: Record<string, string>;
   updatedAt?: string | null;
+}
+
+export interface SiteFont {
+  name: string;
+  url: string;
+  format?: string;
 }
 
 export interface ImageView {
@@ -92,11 +100,35 @@ export async function fetchContent(): Promise<SiteContent> {
     colors: d.colors || {},
     texts: d.texts || {},
     links: d.links || {},
+    fonts: d.fonts || [],
+    textFonts: d.textFonts || {},
     updatedAt: d.updatedAt || null,
   };
 }
 
 export const saveText = (id: string, text: string) => post('/api/save-text', { id, text });
+
+// font: valor de font-family para ese bloque; "" vuelve a la de la página.
+export const saveTextFont = (id: string, font: string) => post('/api/save-text', { id, font });
+
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(new Error('No se pudo leer el archivo'));
+    r.readAsDataURL(file);
+  });
+}
+
+export async function uploadFont(name: string, file: File): Promise<SiteFont[]> {
+  const d = await post<{ fonts: SiteFont[] }>('/api/upload-font', { name, filename: file.name, dataUrl: await readAsDataUrl(file) });
+  return d.fonts || [];
+}
+
+export async function deleteFont(name: string): Promise<SiteFont[]> {
+  const d = await post<{ fonts: SiteFont[] }>('/api/upload-font', { name, remove: true });
+  return d.fonts || [];
+}
 
 export const saveColor = (id: string, value: string) => post('/api/save-color', { id, value });
 

@@ -21,6 +21,7 @@ import {
   applyColorToDoc,
   applyTextToDoc,
   applyView,
+  injectFonts,
   markHiddenSection,
   sectionKey,
   hasClippingAncestor,
@@ -36,7 +37,7 @@ const SCREEN_TITLES: Record<string, string> = {
   ajustes: 'Ajustes',
 };
 
-const EMPTY_CONTENT: api.SiteContent = { images: {}, imageView: {}, colors: {}, texts: {}, links: {} };
+const EMPTY_CONTENT: api.SiteContent = { images: {}, imageView: {}, colors: {}, texts: {}, links: {}, fonts: [], textFonts: {} };
 
 function initialScreen(): ActiveScreen {
   const p = new URLSearchParams(location.search).get('pagina');
@@ -140,6 +141,19 @@ export default function App() {
   const pageName = page?.nombre || '';
   const actions = useMemo<InspectorActions>(
     () => ({
+      saveTextFont: (id, font, el) => {
+        // Todos los bloques con ese id, como hace bl-images.js en la web.
+        el.ownerDocument.querySelectorAll<HTMLElement>('[data-edit]').forEach((x) => {
+          if (x.getAttribute('data-edit') === id) x.style.fontFamily = font;
+        });
+        setContent((c) => {
+          const textFonts = { ...c.textFonts };
+          if (font) textFonts[id] = font;
+          else delete textFonts[id];
+          return { ...c, textFonts };
+        });
+        run(font ? `Tipografía de ${id}` : `Tipografía de ${id} quitada`, api.saveTextFont(id, font));
+      },
       saveText: (id, html, el) => {
         if (docRef.current) applyTextToDoc(docRef.current, id, html, el);
         setContent((c) => ({ ...c, texts: { ...c.texts, [id]: html } }));
@@ -219,6 +233,11 @@ export default function App() {
       if (c.texts[id] !== undefined) el.innerHTML = c.texts[id];
     });
     Object.entries(c.colors).forEach(([id, v]) => applyColorToDoc(doc, id, v));
+    injectFonts(doc, c.fonts);
+    doc.querySelectorAll<HTMLElement>('[data-edit]').forEach((el) => {
+      const font = c.textFonts[el.getAttribute('data-edit')!];
+      if (font) el.style.fontFamily = font;
+    });
     doc.querySelectorAll<HTMLElement>('[data-section]').forEach((el) => {
       if (c.links[sectionKey(el.getAttribute('data-section')!)]?.hidden) markHiddenSection(el, true);
     });
@@ -338,7 +357,13 @@ export default function App() {
             {screen.kind === 'productos' && <ProductsScreen />}
             {screen.kind === 'carrusel' && <CarruselScreen content={content} run={run} onContentChange={loadContent} />}
             {screen.kind === 'banners' && <BannersScreen run={run} />}
-            {screen.kind === 'ajustes' && <AjustesScreen />}
+            {screen.kind === 'ajustes' && (
+              <AjustesScreen
+                fonts={content.fonts}
+                run={run}
+                onFontsChange={(fonts) => setContent((c) => ({ ...c, fonts }))}
+              />
+            )}
           </main>
         )}
       </div>

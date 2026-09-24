@@ -15,6 +15,7 @@ Todo lo que edita es lo de la web oficial. No hay datos propios ni backend propi
 - **Carrusel de portada**: añadir, quitar y reordenar fotos. Cambia el HTML de `portada.html` con un commit vía `/api/github-publish`, conservando los `data-slot` para que las fotos subidas sigan en su hueco.
 - **Banners**: generador de HTML de banner (foto, texto y botón) para pegar en una página. La lista vive en el navegador.
 - **Paleta**: variables de color de `:root`, con vuelta al valor original.
+- **Tipografías propias**: en Ajustes se sube un .woff2/.woff/.ttf/.otf (`/api/upload-font`, bucket `sitio-fuentes`) y en el inspector de cualquier texto se elige la tipografía (`/api/save-text` con `{ id, font }`). `bl-images.js` crea los `@font-face` y aplica la fuente de cada bloque.
 - **Ajustes**: tipografías y cómo está montada la web.
 
 ## Cómo llega a la web oficial
