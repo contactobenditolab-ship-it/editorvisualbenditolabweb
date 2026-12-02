@@ -3,6 +3,7 @@ import { EditableField } from '../types';
 import { ImageView, SiteContent } from '../lib/api';
 import { SITE_FONTS, applyView, currentColor, fontStack, hasClippingAncestor } from '../lib/pageDom';
 import { BrandSwatches, ColorInput } from './ColorInput';
+import { LinkParts, LinkType, buildLink, parseLink, validateLink } from '../lib/linkUtils';
 
 export interface InspectorActions {
   saveText: (id: string, html: string, el: HTMLElement) => void;
@@ -224,31 +225,98 @@ const ColorEditor: React.FC<{
   );
 };
 
+const LINK_TYPES: { type: LinkType; label: string }[] = [
+  { type: 'web', label: 'Web' },
+  { type: 'email', label: 'Email' },
+  { type: 'whatsapp', label: 'WhatsApp' },
+];
+
+const LINK_PLACEHOLDER: Record<LinkType, { value: string; message: string; messageLabel: string }> = {
+  web: { value: 'https://… o catalogo.html', message: '', messageLabel: '' },
+  email: { value: 'hola@benditolab.com', message: 'Asunto (opcional)', messageLabel: 'Asunto' },
+  whatsapp: { value: '34600123456', message: 'Mensaje inicial (opcional)', messageLabel: 'Mensaje' },
+};
+
 const LinkEditor: React.FC<{ a: HTMLAnchorElement; id: string; hidden: boolean; actions: InspectorActions }> = ({
   a,
   id,
   hidden,
   actions,
 }) => {
-  const [url, setUrl] = useState(() => a.getAttribute('href') || '');
-  const saved = useRef(url);
-  const commit = () => {
-    const v = url.trim();
-    if (!v || v === saved.current) return;
-    saved.current = v;
-    a.setAttribute('href', v);
-    actions.saveLink(id, { url: v });
+  // El tipo se deduce de la URL guardada (mailto: / wa.me / web).
+  const [parts, setParts] = useState<LinkParts>(() => parseLink(a.getAttribute('href') || ''));
+  const [error, setError] = useState<string | null>(null);
+  const saved = useRef(buildLink(parts));
+
+  const commit = (p: LinkParts = parts) => {
+    if (!p.value.trim()) return;
+    const err = validateLink(p);
+    setError(err);
+    if (err) return;
+    const href = buildLink(p);
+    if (!href || href === saved.current) return;
+    saved.current = href;
+    a.setAttribute('href', href);
+    actions.saveLink(id, { url: href });
   };
+
+  const set = (patch: Partial<LinkParts>) => setParts((p) => ({ ...p, ...patch }));
+  const ph = LINK_PLACEHOLDER[parts.type];
+  const preview = validateLink(parts) ? '' : buildLink(parts);
+
   return (
     <>
+      <div className="flex gap-1">
+        {LINK_TYPES.map((t) => (
+          <button
+            key={t.type}
+            type="button"
+            onClick={() => {
+              // Al cambiar de tipo se vacía el campo: un email no vale como teléfono.
+              setParts({ type: t.type, value: '', message: '' });
+              setError(null);
+            }}
+            className={`flex-1 px-2 py-1.5 rounded text-[12px] border ${
+              parts.type === t.type
+                ? 'bg-[#ea6949] border-[#ea6949] text-white'
+                : 'bg-[#090e1a] border-[#222C40] text-[#c3cad8] hover:border-[#34435F]'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
       <input
-        value={url}
-        onChange={(e) => setUrl(e.target.value)}
-        onBlur={commit}
+        value={parts.value}
+        onChange={(e) => set({ value: e.target.value })}
+        onBlur={() => commit()}
         onKeyDown={(e) => e.key === 'Enter' && commit()}
-        placeholder="https://…"
+        placeholder={ph.value}
+        inputMode={parts.type === 'whatsapp' ? 'tel' : parts.type === 'email' ? 'email' : 'url'}
+        autoCapitalize="off"
+        autoCorrect="off"
         className="w-full bg-[#090e1a] border border-[#222C40] rounded px-2.5 py-1.5 text-[12px] text-[#dee2f3] font-mono-code focus:outline-none focus:border-[#3694ef]"
       />
+      {parts.type !== 'web' && (
+        <input
+          value={parts.message}
+          onChange={(e) => set({ message: e.target.value })}
+          onBlur={() => commit()}
+          onKeyDown={(e) => e.key === 'Enter' && commit()}
+          placeholder={ph.message}
+          className="w-full bg-[#090e1a] border border-[#222C40] rounded px-2.5 py-1.5 text-[12px] text-[#dee2f3] focus:outline-none focus:border-[#3694ef]"
+        />
+      )}
+      {error ? (
+        <p className="text-[10px] text-[#F87171] leading-snug">{error}</p>
+      ) : (
+        preview && <p className="text-[10px] text-[#606F87] font-mono-code break-all leading-snug">{preview}</p>
+      )}
+      {parts.type === 'whatsapp' && (
+        <p className="text-[10px] text-[#606F87] leading-snug">
+          Con prefijo de país y sin +. Si escribes 9 cifras de España, se añade el 34 solo.
+        </p>
+      )}
       <label className="flex items-center gap-2 text-[12px] text-[#c3cad8] cursor-pointer">
         <input
           type="checkbox"

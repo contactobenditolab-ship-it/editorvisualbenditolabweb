@@ -1,0 +1,28 @@
+From 2e0c469c3783d9b4373a41d8d25e71d5dd0be8bf Mon Sep 17 00:00:00 2001
+From: Bendito Lab <contacto@benditolab.com>
+Date: Wed, 2 Dec 2026 10:32:45 +0000
+Subject: [PATCH] =?UTF-8?q?P=C3=A1gina=20privada=20de=20colaboradores=20(s?=
+ =?UTF-8?q?olo=20por=20QR)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ src/data/sitePages.ts | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/data/sitePages.ts b/src/data/sitePages.ts
+index 3bf3d80..ebddf6d 100644
+--- a/src/data/sitePages.ts
++++ b/src/data/sitePages.ts
+@@ -7,6 +7,7 @@ export const SITE_PAGES: SitePage[] = [
+   { archivo: 'portada.html', nombre: 'Portada', color: '#E2704A' },
+   { archivo: 'bendito-lab.html', nombre: 'Bendito Lab', color: '#93ACA7' },
+   { archivo: 'colaboradores.html', nombre: 'Colaboradores', color: '#2F8FEA' },
++  { archivo: 'colab-474nrtd1.html', nombre: 'Colaboradores · QR (privada)', color: '#2F8FEA' },
+   { archivo: 'dilo-bonito.html', nombre: 'Dilo Bonito', color: '#B6A8DB' },
+   { archivo: 'faq.html', nombre: 'FAQ', color: '#9AB791' },
+   { archivo: 'catalogo.html', nombre: 'Catálogo', color: '#E3A29C' },
+-- 
+2.43.0
+
